@@ -89,7 +89,7 @@ test("credit numbers outside the quote, job and batch views carry the billing no
     ["the dashboard’s balance", "features/dashboard/dashboard.tsx", /\{creditCount\(balance\.data\.available\)\}<\/strong>\s*<BillingNote \/>/],
     ["each tool’s price", "features/studio/workspace.tsx", /costNote=\{priceNote\(tool\.creditCost, capabilities\.data\)\}/],
     ["the price under a tool’s name", "features/studio/panel/panel-section.tsx", /\{costNote && <small>\{costNote\}<\/small>\}/],
-    ["the old confirm dialog", "features/studio/workspace.tsx", /uses your credit balance\.[^\n]*<BillingNote \/>/],
+    ["the old confirm dialog", "features/studio/workspace.tsx", /Cost: \{costWords\(review\.creditCost\)\}[^\n]*<BillingNote \/>/],
   ];
   const missing = places.filter(([, file, shown]) => !shown.test(readFileSync(join(srcDir, file), "utf8"))).map(([place]) => place);
   assert.deepEqual(missing, []);
@@ -111,4 +111,24 @@ test("an empty list of jobs or edits speaks of single photos only and links to t
     assert.ok(!source.includes(old), `${file} no longer says “${old}”`);
     assert.match(source, /<Link [^>]*href="\/workspace\/batch">Photos of your batches are on the Batches page\.<\/Link>/, file);
   }
+});
+
+test("processing is called Standard or Premium; the processor is named only where its use is disclosed", () => {
+  // The disclosure and its mapping of the server's sentences, and the Help answer on where photos are processed.
+  const disclosed = ["features/studio/engine/capabilities.ts", "app/help/page.tsx"];
+  // Fixtures hold the server's own answers, which the page rewords before showing them.
+  const files = sourceFiles(srcDir).map((file) => [file, relative(srcDir, file).replaceAll("\\", "/")])
+    .filter(([, path]) => !disclosed.includes(path) && !path.includes("/fixtures/")).map(([file]) => file);
+  const found = offending(files, (line) => visibleText(line).some((text) =>
+    /Retouch4me/.test(text) || /Ultimate Retoucher (processing|engine)/.test(text) || /Cloud Retouch\b/.test(text) && !/=== "Cloud Retouch"/.test(line)));
+  assert.deepEqual(found, []);
+  for (const file of disclosed) assert.match(readFileSync(join(srcDir, file), "utf8"), /third-party processor/, file);
+});
+
+test("a paid Premium start is confirmed under the disclosure and the quoted credits", () => {
+  const quote = readFileSync(join(srcDir, "features/studio/selection/quote-dialog.tsx"), "utf8");
+  assert.match(quote, /\{engineLine\(quote\.engine\)\}/);
+  assert.match(quote, /quoteCostLine\(quote\)/);
+  const single = readFileSync(join(srcDir, "features/studio/workspace.tsx"), "utf8");
+  assert.match(single, /review\?\.cloud && <p className=\{styles\.disclosure\}>[^\n]*\{premiumDisclosure\}/);
 });

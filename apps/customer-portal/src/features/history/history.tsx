@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowDownToLine, ArrowUpRight, ChevronLeft, ChevronRight, Images, LayoutGrid, List, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { getUnbatchedJobs, processingLabel, studioJobPath, studioQueries, type EditingJob, type JobStatus } from "../studio/api";
+import { getUnbatchedJobs, jobName, processingLabel, studioJobPath, studioQueries, type EditingJob, type JobStatus } from "../studio/api";
 import { JobStatusBadge } from "../studio/job-status";
 import { jobStatuses, statusLabel } from "../studio/status-words";
 import styles from "./history.module.css";
@@ -64,10 +64,10 @@ export function History() {
         <div className={styles.grid}>
           {rows.map((job) => (
             <article className={styles.card} key={job.id}>
-              <Link href={studioJobPath(job.id)} className={styles.cardImage} aria-label={`Open ${job.operationName}`}>{thumbnail(job)}</Link>
+              <Link href={studioJobPath(job.id)} className={styles.cardImage} aria-label={`Open ${jobName(job)}`}>{thumbnail(job)}</Link>
               <div className={styles.cardContent}>
                 <JobStatusBadge status={job.status} />
-                <h2>{job.operationName}</h2>
+                <h2>{jobName(job)}</h2>
                 <p>{processingLabel(job)} · {dateFormat.format(new Date(job.createdAt))}</p>
                 <Link className={styles.jobLink} href={studioJobPath(job.id)}>Open in Studio <ArrowUpRight size={14} aria-hidden="true" /></Link>
               </div>
@@ -81,12 +81,12 @@ export function History() {
             <tbody>
               {rows.map((job) => (
                 <tr key={job.id}>
-                  <td><div className={styles.photoCell}><span className={styles.thumbnail}>{thumbnail(job)}</span><div><strong>{job.operationName}</strong><span>{job.original.displayName || "Uploaded photo"} · {processingLabel(job)}</span></div></div></td>
+                  <td><div className={styles.photoCell}><span className={styles.thumbnail}>{thumbnail(job)}</span><div><strong>{jobName(job)}</strong><span>{job.original.displayName || "Uploaded photo"} · {processingLabel(job)}</span></div></div></td>
                   <td><JobStatusBadge status={job.status} /></td>
                   <td><time dateTime={job.createdAt}>{dateFormat.format(new Date(job.createdAt))}</time></td>
                   <td><div className={styles.rowActions}>
-                    <Link className={styles.jobLink} href={studioJobPath(job.id)} aria-label={`Open ${job.operationName} in Studio`}>Open <ArrowUpRight size={14} aria-hidden="true" /></Link>
-                    {job.output?.downloadUrl && <a className={styles.jobLink} href={job.output.downloadUrl} download aria-label={`Download ${job.operationName} result`}><ArrowDownToLine size={16} aria-hidden="true" /></a>}
+                    <Link className={styles.jobLink} href={studioJobPath(job.id)} aria-label={`Open ${jobName(job)} in Studio`}>Open <ArrowUpRight size={14} aria-hidden="true" /></Link>
+                    {job.output?.downloadUrl && <a className={styles.jobLink} href={job.output.downloadUrl} download aria-label={`Download ${jobName(job)} result`}><ArrowDownToLine size={16} aria-hidden="true" /></a>}
                   </div></td>
                 </tr>
               ))}

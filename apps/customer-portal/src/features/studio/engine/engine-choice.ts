@@ -1,7 +1,7 @@
 import type { EditingJob } from "../api.ts";
 import type { EngineId } from "./capabilities.ts";
 
-const rawReason = "Retouch4me Cloud takes JPEG and PNG photos, not Camera RAW.";
+const rawReason = "Premium takes JPEG and PNG photos, not Camera RAW.";
 
 /**
  * The engine a tool runs on. Our own is the default; the cloud is used only when the customer chose it and may use it.

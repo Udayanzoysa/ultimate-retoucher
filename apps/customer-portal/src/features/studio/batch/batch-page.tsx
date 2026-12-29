@@ -258,7 +258,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
       </BatchHeader>
       <div className={b.body}>
         <div className={b.about}>
-          <p><strong>Processed by {engine}</strong></p>
+          <p><strong>Processed with {engine}</strong></p>
           <p>Tools: {toolsLine(batch.selection.tools.map((tool) => tool.id), capabilities.data)}</p>
         </div>
         <div className={b.progress}>
@@ -273,7 +273,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
         {retryWait && <p id={retryWaitId} className={styles.toolMessage}>{retryWait}</p>}
         {query.isError && <p role="alert" className={styles.toolMessage}>Batch status couldn’t refresh. <button type="button" onClick={() => void query.refetch()}>Retry</button></p>}
         {problem && !quote && <p role="alert" className={styles.warning}>{problem}</p>}
-        {batch.counts.needs_review > 0 && <p className={styles.warning}>Some photos were not confirmed by {engine}. Their credits are held until support settles them; you are not charged twice.</p>}
+        {batch.counts.needs_review > 0 && <p className={styles.warning}>{engine} processing did not confirm some photos. Their credits are held until support settles them; you are not charged twice.</p>}
         {uploads.limited && <p role="status" className={styles.toolMessage}>{limitedUploads}</p>}
         {running && <p className={styles.toolMessage}>Keep this page open until every photo is uploaded.</p>}
         {!batch.cancelled && uploads.problem && <p role="alert" className={styles.warning}>{uploads.problem}</p>}

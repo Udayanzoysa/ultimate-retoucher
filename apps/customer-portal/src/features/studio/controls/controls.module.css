@@ -81,3 +81,17 @@
 .segment[aria-disabled="true"] { cursor: not-allowed; }
 
 .field > select:focus-visible, .slider input[type=range]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Standard / Premium: one row each, with where the photo goes under the name. */
+.modes { display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.modes legend { padding: 0; margin-bottom: 4px; color: var(--color-text-muted); font-size: 12px; font-weight: 600; }
+.mode { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+.mode input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-accent); cursor: inherit; }
+.mode:has(input:checked) { border-color: var(--color-border-subtle); background: var(--color-surface-raised); }
+.mode:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.mode input:focus-visible { outline: none; }
+.modeName { font-weight: 600; }
+.modeDetail { grid-column: 2; color: var(--color-text-muted); font-size: 12px; line-height: 1.4; }
+.mode[data-off] { cursor: not-allowed; }
+.mode[data-off] .modeName { opacity: .6; }
+.modes:disabled .mode { cursor: not-allowed; opacity: .6; }

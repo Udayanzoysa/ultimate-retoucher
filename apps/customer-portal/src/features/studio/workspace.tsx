@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { newIdempotencyKey } from "@founders/api-client";
 import {
-  ArrowDownToLine, ArrowLeft, ChevronDown, ChevronsLeftRight, Coins, ImagePlus, Layers, LoaderCircle, Sparkles, X,
+  ArrowDownToLine, ArrowLeft, ChevronDown, Coins, ImagePlus, Layers, LoaderCircle, Sparkles, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,9 +11,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useCustomerSession } from "@/components/customer-shell";
 import { PlanBadge } from "@/components/plan-badge";
 import { BillingNote } from "@/components/billing-note";
+import { creditCount } from "@/components/balance-words";
 import {
   blemishRemovalCode, cancelJob, cloudRetouchCode, completeUpload, creditSummaryKey, developRawCode, getCreditSummary, getJob, getPhotoJobs,
-  getOperations, isJobActive, manualAdjustmentCode, processingLabel, retouchSelectionCode, sendChunk, spotHealingCode, startUpload, studioJobPath, studioQueries,
+  getOperations, isJobActive, jobName, manualAdjustmentCode, retouchSelectionCode, sendChunk, spotHealingCode, startUpload, studioJobPath, studioQueries,
   submitStudioJob, uploadStudioImage,
   type EditingJob, type EditingOperation, type HealSpot, type JobSubmission, type ManualAdjustmentKey, type ManualAdjustments as AdjustmentValues,
   type ProcessingProvider, type StudioImage,
@@ -26,11 +27,12 @@ import { DEFAULT_RECIPE, developParams, recipeOf, SECTION_WORDS, type DevelopPar
 import { uploadInPieces } from "./camera-raw/upload-pieces";
 import { collapseDevelops, currentDevelop, developName, isDevelopJob } from "./camera-raw/versions";
 import { CompareCanvas, type CompareMode } from "./compare-canvas";
-import { Segmented } from "./controls/choice-controls";
 import { displayError } from "./display-error";
 import { editBase, manualEditBase, spotEditBase, toolEditBase } from "./edit-base";
-import { capabilitiesKey, cloudGate, engineInfo, engineName, getCapabilities } from "./engine/capabilities";
+import { capabilitiesKey, cloudGate, engineInfo, getCapabilities, premiumDisclosure } from "./engine/capabilities";
 import { engineChoice, offersRealRun } from "./engine/engine-choice";
+import { modeOptions } from "./engine/mode-options";
+import { ProcessingChoice } from "./engine/processing-choice";
 import { jobProblem, releasedWords } from "./failures";
 import { FileDrop } from "./file-drop";
 import { JobStatusBadge } from "./job-status";
@@ -52,9 +54,10 @@ import { QuoteDialog } from "./selection/quote-dialog";
 import { retouchBase } from "./selection/retouch-base";
 import { SelectionResult } from "./selection/selection-result";
 import { SelectionSection } from "./selection/selection-section";
-import { priceNote } from "./selection/selection-words";
+import { jobMode, priceNote } from "./selection/selection-words";
 import { usePhotoRetouch } from "./selection/use-photo-retouch";
 import { SpotHeal } from "./spot-heal";
+import { ViewSwitch } from "./view-switch";
 import p from "./panel/panel.module.css";
 import styles from "./studio.module.css";
 
@@ -124,7 +127,6 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
   const client = useQueryClient();
   const router = useRouter();
   const { user } = useCustomerSession();
-  const cloudReasonId = useId();
   const [operationId, setOperationId] = useState<string>();
   const [chosenProvider, setChosenProvider] = useState<ProcessingProvider>();
   const [newOriginal, setNewOriginal] = useState<StudioImage | null>(null);
@@ -541,8 +543,8 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
     : manualJob && retryingJob ? (job.status === "failed" ? "Adjustment processing failed." : "This adjustment was cancelled.")
     : !manualOperation && !catalog.isPending ? "Saving adjustments is unavailable." : undefined;
   const editLabel = retrying || retryingSavedEdit ? (blemishTool ? "Retry blemish removal" : "Retry edit")
-    : blemishTool ? (provider === "retouch4me" ? "Remove with Retouch4me Cloud" : "Remove pimples & blemishes")
-    : canReplaceSimulation ? "Run with Retouch4me Cloud" : createsVersion ? "Update edit" : "Process photo";
+    : blemishTool ? (provider === "retouch4me" ? "Remove with Premium" : "Remove pimples & blemishes")
+    : canReplaceSimulation ? "Run with Premium" : createsVersion ? "Update edit" : "Process photo";
 
   function selectPhoto(file: File, kind: "original" | "reference") {
     if (editingBlocked || upload.isPending) return;
@@ -729,12 +731,16 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
     }
     const based = baseJobId === job?.id ? job : [...latest, photoDevelop].find((version) => version?.id === baseJobId);
     if (based && isDevelopJob(based)) return developName(based);
-    return based ? `${based.operationName} result` : "an earlier edit";
+    return based ? `${jobName(based)} result` : "an earlier edit";
   }
 
   /** A version's name in the strip: a development's is "Camera RAW · <profile>". */
   function versionName(version: EditingJob) {
-    return isDevelopJob(version) ? developName(version) : version.operationName;
+    if (isDevelopJob(version)) return developName(version);
+    // Edits that could have run either way say which: two versions of the same tools are then told apart.
+    const eitherMode = version.operationCode === retouchSelectionCode || version.processingProvider === "retouch4me";
+    const name = jobName(version);
+    return eitherMode && !name.includes(jobMode(version)) ? `${name} · ${jobMode(version)}` : name;
   }
 
   function chooseOriginalAsBase() {
@@ -775,13 +781,9 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
       <p className={p.description}>{fabricBrush ? "Mark the wrinkles you want to soften, then preview the edit live."
         : maskTool ? operation.description
         : livePreview ? "Preview the edit live, adjust the sliders, then apply it."
-        : provider === "retouch4me" && localAvailable ? "Apply this edit automatically with Retouch4me Cloud."
+        : provider === "retouch4me" && localAvailable ? "Apply this edit automatically with Premium."
           : operation.description}</p>
-      {provider && <span className={styles.modeTag}>{processingLabel({
-        processingProvider: provider,
-        isSimulated: provider === "retouch4me" ? engineInfo(capabilities.data, provider).simulated
-          : operation.isSimulated && !localAvailable,
-      })}</span>}
+      {provider === "local" && operation.isSimulated && !localAvailable && <span className={styles.modeTag}>Simulated</span>}
       {source && <div className={styles.editBase}>
         <p>Editing from: {developLoading && !toolBaseJobId
           ? <LoaderCircle size={14} role="status" aria-label="Loading edit…" />
@@ -795,14 +797,12 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
             && <button type="button" disabled={upload.isPending || editingBlocked} onClick={() => { setOriginalFor(null); setCompareMode("slider"); }}>
               Build on {baseLabel(availableBase.baseJobId)}
             </button>)}
-        {provider === "retouch4me" && base.baseJobId && !rawPhoto && <p>Retouch4me Cloud edits the original photo, not the version on screen.</p>}
+        {provider === "retouch4me" && base.baseJobId && !rawPhoto && <p>Premium edits the original photo, not the version on screen.</p>}
       </div>}
-      {cloudOffered && <Segmented fill label="Processing method"
-        options={[
-          { value: "local", label: engineName("local"), disabled: !providers.includes("local") },
-          { value: "retouch4me", label: engineName("retouch4me"), disabled: !cloudAllowed,
-            ...(cloudReason ? { describedBy: cloudReasonId } : {}) },
-        ]} value={provider}
+      {cloudOffered && <ProcessingChoice label={job ? "Processing for the next edit" : "Processing"}
+        options={modeOptions({
+          capabilities: capabilities.data, cloudAllowed, cloudReason, localAvailable: providers.includes("local"), prices: false,
+        })} value={provider}
         disabled={upload.isPending || editingBlocked} onChange={(option) => {
           setChosenProvider(option);
           const openBrush = option === "local" && source && !previewingAdjustments && operation.code === fabricRetouchingCode;
@@ -812,8 +812,8 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
           setEditWarning("");
           submit.reset();
         }} />}
-      {cloudOffered && cloudReason && <p id={cloudReasonId} className={styles.toolMessage}>{cloudReason}</p>}
-      {cloudOffered && !provider && <p className={styles.toolMessage}>This tool runs on Retouch4me Cloud. Choose it above to continue.</p>}
+      {cloudOffered && !provider && <p className={styles.toolMessage}>This tool runs with Premium. Choose it above to continue.</p>}
+      {provider === "retouch4me" && <p className={styles.disclosure}>{premiumDisclosure}</p>}
       {operation.requiresReference && (
         <div className={styles.reference}>
           <span>Reference image</span>
@@ -843,7 +843,7 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
         </button>
       </details>}
       <div ref={setControlsSlot} className={p.slot} />
-      {canReplaceSimulation ? <p className={styles.adjustment}>This version was simulated. Run with Retouch4me Cloud to save a new version.</p>
+      {canReplaceSimulation ? <p className={styles.adjustment}>This version was simulated. Run with Premium to save a new version.</p>
         : job?.resultDetails?.adjustment && job.operationId === operation.id && <p className={styles.adjustment}>{job.resultDetails.adjustment}</p>}
       {!advancedSpotEditing && operation.creditCost > 0 && !!balance.isError && <p role="alert" className={styles.toolMessage}>Balance unavailable. <button type="button" onClick={() => void balance.refetch()}>Retry</button></p>}
       {active.isError && opened && !maskLost && <p role="alert" className={styles.toolMessage}>Job status couldn’t refresh. <button type="button" onClick={() => void active.refetch()}>Retry</button></p>}
@@ -885,7 +885,7 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
     compare: retouchEditing && compare,
     comparing: liveComparing,
     adjusting: previewing,
-    version: !source ? null : !job || compareMode === "original" ? (rawPhoto ? SECTION_WORDS.cameraJpeg : "Original") : job.operationName,
+    version: !source ? null : !job || compareMode === "original" ? (rawPhoto ? SECTION_WORDS.cameraJpeg : "Original") : jobName(job),
   });
   const versionShown = !spotEditing && !retouchEditing && !previewing;
   // Retouch works on the original photo, or a Camera RAW photo's development, whatever version is on screen.
@@ -913,17 +913,21 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
   const replacedWords = replacedPage && <>This development was replaced.{photoDevelop && photoDevelop.id !== job?.id
     && <> <Link href={studioJobPath(photoDevelop.id)}>Open the newest one</Link></>}</>;
 
+  // The stage shows a finished edit beside its original: the view above the photo then chooses Original, Result or Compare.
+  const comparable = versionShown && !loadingJob && Boolean(source)
+    && (developView && rawPhoto ? Boolean(developShown && rawPhoto.raw?.provisional) : Boolean(output));
+
   /** A Camera RAW photo's stage: its development (with the camera JPEG to compare, when it has one), else the camera JPEG, else the state. */
   function rawCanvas(photo: StudioImage) {
     const provisional = Boolean(photo.raw?.provisional);
     if (developShown) {
       return provisional
         ? <CompareCanvas key={`${photo.id}-${developShown.id}`} original={photo} output={developShown} mode={compareMode}
-          setMode={setCompareMode} originalLabel={SECTION_WORDS.cameraJpeg} />
-        : <CompareCanvas key={`${developShown.id}-alone`} original={developShown} output={null} mode="result" setMode={setCompareMode} />;
+          originalLabel={SECTION_WORDS.cameraJpeg} />
+        : <CompareCanvas key={`${developShown.id}-alone`} original={developShown} output={null} mode="result" />;
     }
     if (provisional) {
-      return <CompareCanvas key={`${photo.id}-original`} original={photo} output={null} mode="original" setMode={setCompareMode}
+      return <CompareCanvas key={`${photo.id}-original`} original={photo} output={null} mode="original"
         originalLabel={SECTION_WORDS.cameraJpeg} />;
     }
     if (replacedPage) return <div role="status" className={styles.centerNotice}>{replacedWords}</div>;
@@ -955,7 +959,6 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
               <button type="button" className={styles.iconButton} title="Replace photo" aria-label="Replace photo" disabled={upload.isPending || editingBlocked} onClick={() => fileInput.current?.click()}><ImagePlus size={18} /></button>
             </>
           )}
-          <button type="button" className={styles.secondaryButton} aria-label="Compare photos" disabled={!output || previewing} onClick={() => showVersion(compareMode === "slider" ? "side" : "slider")}><ChevronsLeftRight size={16} aria-hidden="true" /><span>Compare</span></button>
           {output?.downloadUrl && !previewing && !spotEditing && !retouchEditing ? <a className={styles.primaryButton} href={output.downloadUrl} download><ArrowDownToLine size={16} aria-hidden="true" /><span>Download</span></a>
             : <button type="button" className={styles.secondaryButton} aria-label="Download result" title={previewing ? "Apply adjustments before downloading" : undefined} disabled><ArrowDownToLine size={16} aria-hidden="true" /><span>Download</span></button>}
         </div>
@@ -964,7 +967,7 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
       <div className={styles.workspaceGrid}>
         <div className={styles.center}>
           <div className={styles.stageArea} data-sticky={Boolean(source) && !spotEditing}>
-          <div className={styles.viewBar}><span className={styles.viewLabel}>{developing ? SECTION_WORDS.developing : viewLabel}</span>{shownProfile === "neutral" && <span className={styles.modeTag}>{SECTION_WORDS.neutral}</span>}<div ref={setViewBarSlot} className={styles.viewTools} />{versionShown && job && <span className={styles.viewJob}><span>{processingLabel(job)}</span><JobStatusBadge status={job.status} /></span>}</div>
+          <div className={styles.viewBar}><span className={styles.viewLabel}>{developing ? SECTION_WORDS.developing : viewLabel}</span>{shownProfile === "neutral" && <span className={styles.modeTag}>{SECTION_WORDS.neutral}</span>}<div ref={setViewBarSlot} className={styles.viewTools} />{comparable && <ViewSwitch mode={compareMode} onChange={setCompareMode} {...(rawPhoto ? { originalLabel: SECTION_WORDS.cameraJpeg } : {})} />}{versionShown && job && <span className={styles.viewJob}><span className={styles.modeTag} title="How this edit was processed"><span className={styles.srOnly}>Processed with </span>{jobMode(job)}</span><JobStatusBadge status={job.status} /></span>}</div>
           <div className={styles.canvas}>
             {active.isError && !opened ? (
               <div role="alert" className={styles.centerNotice}>
@@ -1012,7 +1015,7 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
                 : previewingAdjustments && manualImage ? <ManualPreview key={manualImage.id} source={manualImage} adjustments={adjustments} />
                 : developView && !previewing && rawPhoto ? rawCanvas(rawPhoto)
                 : <CompareCanvas key={`${(previewing && manualImage) ? manualImage.id : source.id}-${!previewing && output ? output.id : "original"}`}
-                  original={previewing && manualImage ? manualImage : source} output={previewing ? null : output} mode={previewing ? "original" : compareMode} setMode={setCompareMode}
+                  original={previewing && manualImage ? manualImage : source} output={previewing ? null : output} mode={previewing ? "original" : compareMode}
                   {...(rawPhoto ? { originalLabel: SECTION_WORDS.cameraJpeg } : {})} />
             ) : (
               <FileDrop label="Browse photos" pending={upload.isPending} {...(uploadProgress ? { progress: uploadProgress } : {})}
@@ -1118,8 +1121,10 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
       <dialog className={styles.confirmation} ref={confirmation} aria-labelledby="confirm-edit-title" aria-describedby="confirm-edit-detail" onClose={() => setReview(null)}>
         <h2 id="confirm-edit-title">{review?.retry ? "Retry this edit?" : review?.createsVersion ? "Create a new version?" : "Process this photo?"}</h2>
         <div id="confirm-edit-detail">
-          {review?.cloud && <p>This edit sends your source photo to Retouch4me Cloud for processing.</p>}
-          {review && <p>{review.retry ? "This retries the same request without a second charge." : review.creditCost ? <>{review.name} uses your credit balance. <Link href="/credits#editing-rates" onClick={() => confirmation.current?.close()}>View editing rates</Link> <BillingNote /></> : `${review.name} has no charge.`}</p>}
+          {review?.cloud && <p className={styles.disclosure}><strong>Premium</strong><br />{premiumDisclosure}</p>}
+          {review && <p className={styles.quoteCost}>{review.retry ? "This retries the same request without a second charge."
+            : review.creditCost ? <>Cost: {costWords(review.creditCost)}{available !== undefined && <> · Your balance: {creditCount(available)}</>} <BillingNote /><br /><Link href="/credits#editing-rates" onClick={() => confirmation.current?.close()}>View editing rates</Link></>
+              : `${review.name} has no charge.`}</p>}
         </div>
         <form method="dialog">
           <button type="submit" className={styles.secondaryButton}>Cancel</button>

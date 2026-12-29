@@ -4,12 +4,12 @@ import { jobProblem, releasedWords } from "./failures.ts";
 
 const failed = (failureCode: string | null) => jobProblem({ status: "failed", failureCode });
 
-test("a job that Retouch4me Cloud did not take or confirm says what happens next", () => {
-  assert.equal(failed("pro_required"), "Retouch4me Cloud is part of Pro. This photo was not processed and not charged.");
+test("a job that Premium processing did not take or confirm says what happens next", () => {
+  assert.equal(failed("pro_required"), "Premium is part of Pro. This photo was not processed and not charged.");
   for (const code of ["retouch4me_submit_uncertain", "retouch4me_result_overdue", "retouch4me_result_unreadable"]) {
-    assert.equal(failed(code), "Retouch4me Cloud did not confirm this photo. It was not charged.", code);
+    assert.equal(failed(code), "Premium processing did not confirm this photo. It was not charged.", code);
   }
-  assert.equal(failed("retouch4me_submit_unconfirmed"), "Retouch4me Cloud did not take this photo. It was not charged. Start it again.");
+  assert.equal(failed("retouch4me_submit_unconfirmed"), "Premium processing did not take this photo. It was not charged. Start it again.");
   assert.equal(failed("worker_retry_exhausted"), "This photo could not be processed. It was not charged.");
 });
 

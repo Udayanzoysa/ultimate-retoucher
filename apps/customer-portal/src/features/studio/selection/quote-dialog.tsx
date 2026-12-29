@@ -7,9 +7,12 @@ import { engineInfo, type Capabilities } from "../engine/capabilities";
 import styles from "../studio.module.css";
 import type { SelectionMode } from "./draft";
 import type { Quote } from "./selection-api";
-import { creditsLine, engineLine, photosLine, quoteTitle, shownEngine, skippedLine, toolsLine } from "./selection-words";
+import { creditsLine, engineLine, photosLine, quoteCostLine, quoteTitle, shownEngine, skippedLine, toolsLine } from "./selection-words";
 
-/** What will run, where and for how much, before anything starts. Open while there is a quote. */
+/**
+ * What will run, where and for how much, before anything starts. Open while there is a quote. A Premium quote says, above
+ * the price the server quoted, that the photo goes to a third-party processor.
+ */
 export function QuoteDialog({ mode = "photo", retry = false, notice, quote, capabilities, starting, progress, problem, onStart, onBack }: {
   mode?: SelectionMode;
   /** The quote is for a batch's failed photos. */
@@ -30,6 +33,7 @@ export function QuoteDialog({ mode = "photo", retry = false, notice, quote, capa
   const id = useId();
   const open = Boolean(quote);
   const simulated = Boolean(quote && engineInfo(capabilities, quote.engine).simulated);
+  const premium = quote?.engine === "retouch4me";
   useEffect(() => {
     if (open && !dialog.current?.open) dialog.current?.showModal();
     if (!open && dialog.current?.open) dialog.current.close();
@@ -42,18 +46,18 @@ export function QuoteDialog({ mode = "photo", retry = false, notice, quote, capa
         <h2 id={`${id}-title`}>{quoteTitle(mode, retry)}</h2>
         <div id={`${id}-detail`}>
           {notice && <p role="alert" className={styles.warning}>{notice}</p>}
-          <p><strong>{shownEngine(quote.engine, simulated)}</strong><br />{engineLine(quote.engine, simulated)}</p>
+          <p className={premium ? styles.disclosure : undefined}><strong>{shownEngine(quote.engine, simulated)}</strong><br />{engineLine(quote.engine)}</p>
           {mode === "batch" && <p>{photosLine(quote)}</p>}
           <p>Tools: {toolsLine(quote.tools.map((tool) => tool.id), capabilities)}</p>
           {quote.skipped.length > 0 && <p>Not applied: {skippedLine(quote.skipped, capabilities)}</p>}
-          <p>{mode === "batch" && "Total: "}{creditsLine(quote)}{!quote.enough && <> <Link href="/buy">Buy credits</Link></>}</p>
+          <p className={styles.quoteCost}>{mode === "batch" ? <>Total: {creditsLine(quote)}</> : quote.enough ? quoteCostLine(quote) : creditsLine(quote)}{!quote.enough && <> <Link href="/buy">Buy credits</Link></>}</p>
         </div>
         {progress && <p role="status">{progress}</p>}
         {problem && <p role="alert" className={styles.warning}>{problem}</p>}
         <form method="dialog">
           <button type="submit" className={styles.secondaryButton} disabled={starting}>Back</button>
           <button type="button" className={styles.primaryButton} disabled={!quote.enough || starting} onClick={onStart}>
-            {starting ? "Starting…" : "Start"}
+            {starting ? "Starting…" : premium ? "Send and start" : "Start"}
           </button>
         </form>
       </>}

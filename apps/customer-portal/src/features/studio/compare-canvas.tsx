@@ -1,30 +1,22 @@
 "use client";
 
-import { ChevronsLeftRight, Columns2, Scan, Square } from "lucide-react";
+import { ChevronsLeftRight } from "lucide-react";
 import { type CSSProperties, useState } from "react";
 import type { StudioImage } from "./api";
 import styles from "./studio.module.css";
 
 export type CompareMode = "slider" | "side" | "original" | "result";
 
-const modes = [
-  { id: "slider", name: "Slider", Icon: ChevronsLeftRight },
-  { id: "side", name: "Side by side", Icon: Columns2 },
-  { id: "original", name: "Original", Icon: Square },
-  { id: "result", name: "Result", Icon: Scan },
-] as const;
-
+/** The photo on the stage. Which view it shows is chosen above it, in the view bar (`ViewSwitch`). */
 export function CompareCanvas({
   original,
   output,
   mode,
-  setMode,
   originalLabel = "Original",
 }: {
   original: StudioImage;
   output: StudioImage | null;
   mode: CompareMode;
-  setMode: (mode: CompareMode) => void;
   /** The name of the original, for example "Camera JPEG" for a Camera RAW photo. */
   originalLabel?: string;
 }) {
@@ -78,15 +70,6 @@ export function CompareCanvas({
         <figure className={styles.singlePhoto}>
           {mode === "result" && output ? photo(output, "Processed photo") : photo(original, "Original photo")}
         </figure>
-      )}
-      {output && (
-        <div className={styles.compareModes} aria-label="Comparison view">
-          {modes.map(({ id, name, Icon }) => (
-            <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>
-              <Icon size={15} aria-hidden="true" />{id === "original" ? originalLabel : name}
-            </button>
-          ))}
-        </div>
       )}
     </div>
   );

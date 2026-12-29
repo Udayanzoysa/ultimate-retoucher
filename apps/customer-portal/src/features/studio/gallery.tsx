@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { creditKey } from "@/components/customer-data";
 import { useCustomerSession } from "@/components/customer-shell";
 import { PlanBadge } from "@/components/plan-badge";
-import { getUnbatchedJobs, isJobActive, studioJobPath, studioQueries, type EditingJob } from "./api";
+import { getUnbatchedJobs, isJobActive, jobName, processingLabel, studioJobPath, studioQueries, type EditingJob } from "./api";
 import { collapseDevelops, developName, isDevelopJob } from "./camera-raw/versions";
 import { JobStatusBadge } from "./job-status";
 import { isMaskJob } from "./masks";
@@ -48,7 +48,7 @@ function JobCard({ job }: { job: EditingJob }) {
         </div>
         <div className={styles.cardDetails}>
           <h3>{job.original.displayName || "Untitled photo"}</h3>
-          <p>{develop ? developName(job) : job.operationName}</p>
+          <p>{develop ? developName(job) : jobName(job).includes(processingLabel(job)) ? jobName(job) : `${jobName(job)} · ${processingLabel(job)}`}</p>
           <div className={styles.cardFooter}>
             <time dateTime={job.createdAt}>{dateTimeFormat.format(new Date(job.createdAt))}</time>
             <span className={styles.jobAction}>{action}<ArrowUpRight size={15} aria-hidden="true" /></span>

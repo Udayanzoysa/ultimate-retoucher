@@ -10,7 +10,7 @@ import { creditKey, type Balance, type JobSummary, type Page } from "@/component
 import { useCustomerSession } from "@/components/customer-shell";
 import { Empty, ErrorNotice, Loading, PageIntro, Panel, Status } from "@/components/customer-ui";
 import { licencesKey, type Licence } from "../licences/licence-data";
-import { studioJobPath } from "../studio/api";
+import { jobName, studioJobPath } from "../studio/api";
 import { verifyPath } from "../verify/verify-words";
 import { licenceSummary } from "./dashboard-words";
 import { productsKey, type Product } from "../buy/buy-data";
@@ -44,7 +44,7 @@ export function Dashboard() {
     <Panel title="Recent edits" action={<Link className="text-link" href="/history">View all <ArrowUpRight size={14} /></Link>}>
       {jobs.isPending && <Loading label="Loading edits…" />}
       {jobs.isError && <ErrorNotice error={jobs.error} onRetry={jobs.refetch} />}
-      {jobs.isSuccess && (jobs.data.results.length ? <div className="job-grid">{jobs.data.results.map((job) => <Link className="job-card" href={studioJobPath(job.id)} key={job.id}><img src={job.output?.previewUrl || job.original.previewUrl} alt="" /><div><strong>{job.operationName}</strong><Status value={job.status} /></div></Link>)}</div> : <Empty title="No edits yet" detail="Upload a photo to start your first job." action={<Link className="button button-secondary button-small" href="/workspace/new">New job</Link>} />)}
+      {jobs.isSuccess && (jobs.data.results.length ? <div className="job-grid">{jobs.data.results.map((job) => <Link className="job-card" href={studioJobPath(job.id)} key={job.id}><img src={job.output?.previewUrl || job.original.previewUrl} alt="" /><div><strong>{jobName(job)}</strong><Status value={job.status} /></div></Link>)}</div> : <Empty title="No edits yet" detail="Upload a photo to start your first job." action={<Link className="button button-secondary button-small" href="/workspace/new">New job</Link>} />)}
     </Panel>
     <Panel title="Help &amp; support"><div className="quick-links"><Link className="text-link" href="/help">Help</Link><Link className="text-link" href="/support">Contact support</Link></div></Panel>
   </>;

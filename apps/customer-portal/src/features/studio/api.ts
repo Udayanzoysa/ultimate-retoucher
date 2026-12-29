@@ -123,6 +123,15 @@ export function studioJobPath(id: string) {
   return `/workspace/${encodeURIComponent(id)}`;
 }
 
+/**
+ * A job's name as customers read it. The API's name for an older job of several Premium tools carries the processor's
+ * product name; it is shown as a Premium retouch. The API value itself is unchanged.
+ */
+export function jobName(job: { operationCode?: string; operationName: string }): string {
+  return job.operationCode === cloudRetouchCode || job.operationName === "Cloud Retouch" ? "Premium Retouch" : job.operationName;
+}
+
+/** The mode a job or tool runs with, as customers read it: Standard or Premium. */
 export function processingLabel(value: Pick<EditingOperation, "isSimulated" | "processingProvider">) {
   if (value.processingProvider === "retouch4me") {
     return value.isSimulated ? `${engineName("retouch4me")} (simulated)` : engineName("retouch4me");
