@@ -1,0 +1,6 @@
+.tools { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tool { display: grid; gap: 4px; }
+.reason { margin: 0; padding-left: 24px; color: var(--color-text-muted); font-size: 12px; line-height: 1.45; }
+.sliders { display: grid; gap: 6px; padding-left: 24px; }
+.result { display: grid; gap: 6px; }
+.result p { margin: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }

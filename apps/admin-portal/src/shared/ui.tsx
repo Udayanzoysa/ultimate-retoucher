@@ -1,21 +1,20 @@
-import { AlertCircle, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, CircleDot, Clock3, Inbox, ScanLine } from "lucide-react";
-import type { ReactNode } from "react";
+import { AlertCircle, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, CircleDot, Clock3, Inbox } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { NoAccess } from "./access.tsx";
+import { errorWords, isNoAccess, isNotFound } from "./api-errors.ts";
 import type { Page } from "./contracts";
+import { focusIsLost } from "./return-focus.ts";
 
 export const formatNumber = (number: number) => new Intl.NumberFormat("en-LK").format(number);
-export const formatDate = (date: string | null) => date
-  ? new Intl.DateTimeFormat("en-LK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Colombo" }).format(new Date(date))
-  : "—";
-export const formatMoney = (amount: string, currency: string) =>
-  new Intl.NumberFormat("en-LK", { style: "currency", currency }).format(Number(amount));
+export { formatDate, formatMoney } from "./format.ts";
 export const humanize = (word: string) => word.replace(/[_-]/g, " ").replace(/^[a-z]/, (letter) => letter.toUpperCase());
-export const initials = (name: string) => name.trim().split(/s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "—";
+export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "—";
 
-export function Logo({ light = false }: { light?: boolean }) {
-  return <div className={"logo" + (light ? " logo--light" : "")}>
-    <span className="logo__mark"><ScanLine size={21} strokeWidth={2.1} /></span>
-    <span>Founders <strong>Studio</strong><small>Staff console</small></span>
+export function Logo() {
+  return <div className="logo">
+    <img className="logo__mark" src={`${import.meta.env.BASE_URL}assets/brand/ur-panel-64.png`} width={28} height={28} alt="" />
+    <span><strong>Ultimate Retoucher</strong><small>Admin Console</small></span>
   </div>;
 }
 
@@ -34,18 +33,31 @@ export function BackLink({ to, children }: { to: string; children: ReactNode }) 
   return <Link to={to} className="back-link"><ArrowLeft size={15} />{children}</Link>;
 }
 
-export function StatusBadge({ status }: { status: string }) {
-  const good = ["active", "completed", "approved"].includes(status);
+export function StatusBadge({ status, label }: { status: string; label?: string }) {
+  const good = ["active", "completed", "approved", "paid"].includes(status);
   const bad = ["failed", "rejected", "suspended", "cancelled"].includes(status);
-  const pending = ["pending", "queued", "processing"].includes(status);
+  const pending = ["pending", "queued", "processing", "awaiting_payment", "started", "needs_review"].includes(status);
   const Icon = good ? CheckCircle2 : bad ? AlertCircle : pending ? Clock3 : CircleDot;
   return <span className={`status status--${good ? "good" : bad ? "bad" : pending ? "pending" : "neutral"}`}>
-    <Icon size={13} strokeWidth={2.1} />{humanize(status)}
+    <Icon size={13} strokeWidth={2.1} />{label ?? humanize(status)}
   </span>;
 }
 
 export function Notice({ children }: { children: ReactNode }) {
   return <p role="alert" className="notice"><AlertCircle size={16} />{children}</p>;
+}
+
+/**
+ * A success line. When the button that opened a dialog is gone afterwards (a freed place loses its buttons),
+ * focus has fallen back to the page, so it moves here; if focus is on a control that survived, it stays there.
+ * `watch` checks again when it changes, for a control that goes away only after the page is read again.
+ */
+export function Confirmation({ children, watch }: { children: string; watch?: string }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (focusIsLost(document)) line.current?.focus();
+  }, [children, watch]);
+  return <p ref={line} role="status" tabIndex={-1} className="confirmation">{children}</p>;
 }
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
@@ -57,8 +69,12 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
 }
 
 export function LoadState({ error, retry, label = "Loading…" }: { error?: Error; retry: () => void; label?: string }) {
+  if (isNoAccess(error)) return <NoAccess />;
   if (error) {
-    return <div className="empty"><Notice>{error.message}</Notice><button className="button button--secondary" onClick={retry}>Try again</button></div>;
+    return <div className="empty">
+      <Notice>{errorWords(error)}</Notice>
+      {!isNotFound(error) && <button className="button button--secondary" onClick={retry}>Try again</button>}
+    </div>;
   }
   return <div className="loading" role="status"><span className="spinner" />{label}</div>;
 }
@@ -92,10 +108,10 @@ export function usePageFilter() {
   };
 }
 
-export function Filters({ values, value, onChange, label }: { values: string[]; value: string; onChange: (value: string) => void; label: string }) {
+export function Filters({ values, value, onChange, label, labels }: { values: readonly string[]; value: string; onChange: (value: string) => void; label: string; labels?: Record<string, string> }) {
   return <div className="filters" aria-label={label} role="group">
     {values.map((item) => <button type="button" key={item} aria-pressed={value === item} onClick={() => onChange(item)}>
-      {humanize(item)}
+      {labels?.[item] ?? humanize(item)}
     </button>)}
   </div>;
 }

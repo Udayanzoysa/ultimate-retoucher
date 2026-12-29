@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Session } from "./customer-data";
 import { ErrorNotice } from "./customer-ui";
+import { verifyPath } from "../features/verify/verify-words";
+import { safeNext, withNext } from "./safe-next";
 
 type Mode = "login" | "register" | "forgot" | "reset";
 const apiPending = process.env.NEXT_PUBLIC_STUDIO_API_PENDING === "1";
@@ -17,12 +19,12 @@ const settings = {
   reset: { title: "Choose a new password", subtitle: "Use a password of at least eight characters.", action: "Save password", path: "/auth/password/reset-confirm/" },
 };
 
+function requestedNext() {
+  return new URLSearchParams(window.location.search).get("next");
+}
+
 function nextLocation() {
-  const requested = new URLSearchParams(window.location.search).get("next");
-  if (!requested || !requested.startsWith("/") || requested.startsWith("//") || requested.includes("\\")) return "/dashboard";
-  const url = new URL(requested, window.location.origin);
-  const allowed = /^\/(dashboard|workspace|history|credits|profile|downloads|resources)(?:\/|$)/;
-  return url.origin === window.location.origin && allowed.test(url.pathname) ? url.pathname + url.search : "/dashboard";
+  return safeNext(new URLSearchParams(window.location.search).get("next"), window.location.origin);
 }
 
 function Field({
@@ -48,6 +50,10 @@ export function AccountForm({ mode, uid, token }: { mode: Mode; uid?: string; to
   const [complete, setComplete] = useState(false);
   const [strength, setStrength] = useState(0);
   const current = settings[mode];
+  // Read after the page loads, so the first render matches the server’s.
+  const [place, setPlace] = useState<{ next: string | null; origin: string } | null>(null);
+  useEffect(() => setPlace({ next: requestedNext(), origin: window.location.origin }), []);
+  const switchHref = (path: string) => (place ? withNext(path, place.next, place.origin) : path);
 
   useEffect(() => {
     if (apiPending || (mode !== "login" && mode !== "register")) return;
@@ -77,7 +83,8 @@ export function AccountForm({ mode, uid, token }: { mode: Mode; uid?: string; to
     setPending(true);
     try {
       await api(current.path, { method: "POST", body });
-      if (mode === "login" || mode === "register") router.replace(nextLocation());
+      if (mode === "register") router.replace(verifyPath(nextLocation()));
+      else if (mode === "login") router.replace(nextLocation());
       else setComplete(true);
     } catch (failure) {
       setFieldErrors(readFields(failure));
@@ -108,8 +115,8 @@ export function AccountForm({ mode, uid, token }: { mode: Mode; uid?: string; to
         {mode === "login" && <div className="auth-forgot"><Link href="/forgot-password">Forgot password?</Link></div>}
         <button className="button button-mint auth-submit" disabled={pending}>{pending ? "Please wait…" : current.action}{pending ? <LoaderCircle size={17} className="spin" /> : <ArrowRight size={17} />}</button>
       </form>
-      {mode === "login" && <p className="auth-alternate">New to Founders Studio? <Link href="/register">Create an account</Link></p>}
-      {mode === "register" && <p className="auth-alternate">Already have an account? <Link href="/login">Sign in</Link></p>}
+      {mode === "login" && <p className="auth-alternate">New to Ultimate Retoucher? <Link href={switchHref("/register")}>Create an account</Link></p>}
+      {mode === "register" && <p className="auth-alternate">Already have an account? <Link href={switchHref("/login")}>Sign in</Link></p>}
     </div>
   );
 }

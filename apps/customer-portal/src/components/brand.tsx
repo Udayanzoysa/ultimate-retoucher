@@ -1,11 +1,11 @@
-import { Aperture } from "lucide-react";
 import Link from "next/link";
 
-export function Brand({ href = "/", dark = false }: { href?: string; dark?: boolean }) {
+export function Brand({ href = "/" }: { href?: string }) {
   return (
-    <Link href={href} className={`brand ${dark ? "brand-inverse" : ""}`}>
-      <span className="brand-icon"><Aperture size={22} strokeWidth={1.8} /></span>
-      <span>Founders<span className="brand-suffix"> Studio</span></span>
+    <Link href={href} className="brand">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a fixed 28 px logo from public/ */}
+      <img className="brand-icon" src="/brand/ur-retouch-64.png" width={28} height={28} alt="" />
+      <span className="brand-name">Ultimate Retoucher</span>
     </Link>
   );
 }

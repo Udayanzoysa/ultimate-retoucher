@@ -19,11 +19,14 @@ export function CompareCanvas({
   output,
   mode,
   setMode,
+  originalLabel = "Original",
 }: {
   original: StudioImage;
   output: StudioImage | null;
   mode: CompareMode;
   setMode: (mode: CompareMode) => void;
+  /** The name of the original, for example "Camera JPEG" for a Camera RAW photo. */
+  originalLabel?: string;
 }) {
   const [split, setSplit] = useState(50);
   const [broken, setBroken] = useState<string | null>(null);
@@ -51,14 +54,14 @@ export function CompareCanvas({
       {status && <div role="alert" className={styles.previewError}>{status} <button type="button" onClick={() => { setBroken(null); setRevision((value) => value + 1); }}>Retry</button></div>}
       {output && mode === "side" ? (
         <div className={styles.sideBySide}>
-          <figure>{photo(original, "Original photo")}<figcaption>Original</figcaption></figure>
+          <figure>{photo(original, "Original photo")}<figcaption>{originalLabel}</figcaption></figure>
           <figure>{photo(output, "Processed photo")}<figcaption>Result</figcaption></figure>
         </div>
       ) : output && mode === "slider" ? (
         <div className={styles.sliderStage} style={{ ...aspect, ...sliderStyle }}>
           {photo(output, "Processed photo", styles.sliderPhoto)}
           {photo(original, "Original photo", styles.sliderBefore)}
-          <span className={styles.splitLabel}>Original</span><span className={styles.splitLabel}>Result</span>
+          <span className={styles.splitLabel}>{originalLabel}</span><span className={styles.splitLabel}>Result</span>
           <div className={styles.splitLine} aria-hidden="true"><ChevronsLeftRight size={18} /></div>
           <input
             className={styles.splitInput}
@@ -80,7 +83,7 @@ export function CompareCanvas({
         <div className={styles.compareModes} aria-label="Comparison view">
           {modes.map(({ id, name, Icon }) => (
             <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>
-              <Icon size={15} aria-hidden="true" />{name}
+              <Icon size={15} aria-hidden="true" />{id === "original" ? originalLabel : name}
             </button>
           ))}
         </div>

@@ -4,12 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowDownToLine, ArrowUpRight, ChevronLeft, ChevronRight, Images, LayoutGrid, List, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { getJobs, processingLabel, studioJobPath, studioQueries, type EditingJob, type JobStatus } from "../studio/api";
+import { getUnbatchedJobs, processingLabel, studioJobPath, studioQueries, type EditingJob, type JobStatus } from "../studio/api";
 import { JobStatusBadge } from "../studio/job-status";
+import { jobStatuses, statusLabel } from "../studio/status-words";
 import styles from "./history.module.css";
 
 const dateFormat = new Intl.DateTimeFormat("en-LK", { dateStyle: "medium", timeZone: "Asia/Colombo" });
-const filterStatuses: JobStatus[] = ["queued", "processing", "completed", "failed", "cancelled"];
 
 function thumbnail(job: EditingJob) {
   return (
@@ -24,8 +24,8 @@ export function History() {
   const [status, setStatus] = useState<"all" | JobStatus>("all");
   const [page, setPage] = useState(1);
   const history = useQuery({
-    queryKey: [...studioQueries.jobs, page],
-    queryFn: ({ signal }) => getJobs(page, signal),
+    queryKey: [...studioQueries.jobs, "unbatched", page],
+    queryFn: ({ signal }) => getUnbatchedJobs(page, signal),
   });
   const rows = history.data?.results.filter((job) => status === "all" || job.status === status) ?? [];
 
@@ -39,7 +39,7 @@ export function History() {
         <label className={styles.filter}>Status
           <select value={status} onChange={(event) => setStatus(event.target.value as "all" | JobStatus)}>
             <option value="all">All edits</option>
-            {filterStatuses.map((state) => <option key={state} value={state}>{state[0].toUpperCase() + state.slice(1)}</option>)}
+            {jobStatuses.map((state) => <option key={state} value={state}>{statusLabel(state)}</option>)}
           </select>
         </label>
         <div className={styles.views} aria-label="History view">
@@ -54,7 +54,8 @@ export function History() {
       ) : !rows.length ? (
         <div className={styles.empty}>
           <span className={styles.emptyIcon}><Images size={24} aria-hidden="true" /></span>
-          <h2>{status === "all" ? "No edits yet" : "No matching edits on this page"}</h2>
+          <h2>{status === "all" ? "No single-photo edits yet" : "No matching edits on this page"}</h2>
+          {status === "all" && <p><Link className={styles.batches} href="/workspace/batch">Photos of your batches are on the Batches page.</Link></p>}
           {status === "all"
             ? <Link href="/workspace/new" className={styles.primary}><Plus size={16} /> Start an edit</Link>
             : <button type="button" className={styles.secondary} onClick={() => setStatus("all")}>Clear filter</button>}

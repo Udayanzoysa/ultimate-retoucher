@@ -1,0 +1,5 @@
+.panel{max-width:460px}
+.computer{font-weight:600;overflow-wrap:anywhere;word-break:break-word}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.actions button{flex:1 1 140px}
+.email{overflow-wrap:anywhere;word-break:break-word}

@@ -1,0 +1,4 @@
+.camera { margin: 0; color: var(--color-text); font-size: 12px; font-weight: 600; }
+.group { display: grid; gap: 2px; justify-items: start; }
+.failure { display: grid; gap: 6px; justify-items: start; }
+.failure > p { margin: 0; }

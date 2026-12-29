@@ -20,6 +20,8 @@ const config: NextConfig = {
   logging: { incomingRequests: { ignore: [/^\/reset-password(?:\/|$)/] } },
   turbopack: { root: resolve(__dirname, "../..") },
   transpilePackages: ["@founders/api-client"],
+  // Uploads pass through the /api/v1 rewrite, which buffers 10 MB by default. Django accepts photos up to 64 MiB.
+  experimental: { proxyClientMaxBodySize: 65 * 1024 * 1024 },
   allowedDevOrigins: ["customer.localhost"],
   env: { NEXT_PUBLIC_STUDIO_API_PENDING: backend ? "0" : "1" },
   async rewrites() {

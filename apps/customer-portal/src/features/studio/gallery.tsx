@@ -5,8 +5,12 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, Coins, ImageOff, Images, Plus 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { creditKey } from "@/components/customer-data";
-import { getJobs, isJobActive, studioJobPath, studioQueries, type EditingJob } from "./api";
+import { useCustomerSession } from "@/components/customer-shell";
+import { PlanBadge } from "@/components/plan-badge";
+import { getUnbatchedJobs, isJobActive, studioJobPath, studioQueries, type EditingJob } from "./api";
+import { collapseDevelops, developName, isDevelopJob } from "./camera-raw/versions";
 import { JobStatusBadge } from "./job-status";
+import { isMaskJob } from "./masks";
 import styles from "./gallery.module.css";
 
 const dateTimeFormat = new Intl.DateTimeFormat("en-LK", {
@@ -30,7 +34,11 @@ function JobPreview({ job }: { job: EditingJob }) {
 }
 
 function JobCard({ job }: { job: EditingJob }) {
-  const action = job.status === "completed" ? "Update edit" : isJobActive(job) ? "Continue job" : "Retry edit";
+  // A mask is not a version to update: its card opens the original photo with the Skin Mask panel. A Camera RAW
+  // photo's card is its newest development, which opens the photo.
+  const develop = isDevelopJob(job);
+  const action = isJobActive(job) ? "Continue job" : develop ? "Open photo" : isMaskJob(job) ? "Open mask"
+    : job.status === "completed" ? "Update edit" : "Retry edit";
   return (
     <article className={styles.card}>
       <Link href={studioJobPath(job.id)} className={styles.cardLink}>
@@ -40,7 +48,7 @@ function JobCard({ job }: { job: EditingJob }) {
         </div>
         <div className={styles.cardDetails}>
           <h3>{job.original.displayName || "Untitled photo"}</h3>
-          <p>{job.operationName}</p>
+          <p>{develop ? developName(job) : job.operationName}</p>
           <div className={styles.cardFooter}>
             <time dateTime={job.createdAt}>{dateTimeFormat.format(new Date(job.createdAt))}</time>
             <span className={styles.jobAction}>{action}<ArrowUpRight size={15} aria-hidden="true" /></span>
@@ -52,13 +60,14 @@ function JobCard({ job }: { job: EditingJob }) {
 }
 
 export function StudioGallery() {
+  const { user } = useCustomerSession();
   const queries = useQueryClient();
   const [page, setPage] = useState(1);
   const section = useRef<HTMLElement>(null);
   const previous = useRef<{ page: number; activeIds: Set<string> } | null>(null);
   const jobs = useQuery({
-    queryKey: [...studioQueries.jobs, page],
-    queryFn: ({ signal }) => getJobs(page, signal),
+    queryKey: [...studioQueries.jobs, "unbatched", page],
+    queryFn: ({ signal }) => getUnbatchedJobs(page, signal),
     refetchInterval: ({ state }) => state.data?.results.some(isJobActive) ? 4_000 : false,
   });
   const result = jobs.data;
@@ -83,7 +92,9 @@ export function StudioGallery() {
         <header className={styles.header}>
           <h1 id="studio-gallery-title">Studio</h1>
           <div className={styles.headerActions}>
-            <Link className={styles.balance} href="/credits"><Coins size={17} aria-hidden="true" /> Usage &amp; Plans</Link>
+            <PlanBadge plan={user.plan} />
+            <Link className={styles.balance} href="/credits"><Coins size={17} aria-hidden="true" /> Credits</Link>
+            <Link className={styles.secondary} href="/workspace/batch">Batch</Link>
             <Link className={styles.newJob} href="/workspace/new"><Plus size={18} aria-hidden="true" /> New job</Link>
           </div>
         </header>
@@ -105,7 +116,7 @@ export function StudioGallery() {
               <span>{result.count.toLocaleString()}</span>
             </div>
             <div className={styles.grid}>
-              {result.results.map((job) => <JobCard key={job.id} job={job} />)}
+              {collapseDevelops(result.results).map((job) => <JobCard key={job.id} job={job} />)}
             </div>
             {jobs.isError && <p className={styles.refreshError} role="alert">
               Couldn’t refresh job status. <button type="button" onClick={() => void jobs.refetch()}>Retry</button>
@@ -125,8 +136,9 @@ export function StudioGallery() {
         ) : (
           <div className={styles.state}>
             <Images size={29} aria-hidden="true" />
-            <h2>No jobs yet</h2>
+            <h2>No single-photo jobs yet</h2>
             <p>Start a new job to upload a photo and make your first edit.</p>
+            <p><Link className={styles.batches} href="/workspace/batch">Photos of your batches are on the Batches page.</Link></p>
           </div>
         )}
       </div>

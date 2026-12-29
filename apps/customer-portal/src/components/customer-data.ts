@@ -1,16 +1,23 @@
+import { dayLabel } from "./dates";
+import { moneyLabel } from "./money";
+import type { Plan } from "./plan-words";
+
 export interface SessionUser {
   id: string;
   email: string;
   fullName: string;
   role: "customer" | "administrator";
   status: "active" | "suspended";
+  emailVerified: boolean;
+  plan: Plan;
 }
-export interface Profile extends SessionUser { whatsappNumber: string }
+export interface Profile extends Omit<SessionUser, "plan"> { whatsappNumber: string }
 export interface Session { user: SessionUser | null }
 export interface Page<T> { count: number; next: string | null; previous: string | null; results: T[] }
 export interface Balance {
   available: number;
   reserved: number;
+  reservedOffline: number;
   lifetimePurchased: number;
   lifetimeUsed: number;
   currentAllocation: number;
@@ -19,7 +26,7 @@ export interface Balance {
 }
 export interface JobSummary {
   id: string; operationName: string; creditCost: number;
-  status: "queued" | "processing" | "completed" | "failed" | "cancelled";
+  status: "queued" | "processing" | "completed" | "failed" | "cancelled" | "needs_review";
   createdAt: string; original: { previewUrl: string }; output: { previewUrl: string } | null;
 }
 export interface CreditPackage {
@@ -33,14 +40,13 @@ export interface CreditPackage {
   currency: string;
 }
 export interface PackageList { packages: CreditPackage[]; transferInstructions: string }
-export interface Transaction { id: string; kind: string; amount: number; balanceDelta: number; reservedDelta: number; availableAfter: number; createdAt: string }
+export interface Transaction { id: string; kind: string; amount: number; balanceDelta: number; reservedDelta: number; availableAfter: number; createdAt: string; sourceId: string | null }
 export interface TopUp {
-  id: string; packageName: string; credits: number; amountMinor: number; currency: string;
+  id: string; packageId: string; packageName: string; credits: number; amountMinor: number; currency: string;
   reference: string; status: "pending" | "approved" | "rejected"; createdAt: string;
-  decidedAt: string | null; decisionNote: string;
+  decidedAt: string | null; decisionNote: string; orderId: string | null;
 }
 export interface Announcement { id: string; title: string; body: string; publishedAt: string }
-export interface Release { id: string; name: string; version: string; os: string; downloadUrl: string | null }
 
 export const creditKey = ["credit-summary"] as const;
 export const creditPackagesKey = ["credit-packages"] as const;
@@ -49,11 +55,11 @@ export const sessionKey = ["customer-session"] as const;
 export const topupKey = ["customer-topups"] as const;
 
 export function dateLabel(value: string) {
-  return new Intl.DateTimeFormat("en-LK", { dateStyle: "medium", timeZone: "Asia/Colombo" }).format(new Date(value));
+  return dayLabel(value);
 }
 
 export function formatLkr(amountMinor: number) {
-  return new Intl.NumberFormat("en-LK", { style: "currency", currency: "LKR" }).format(amountMinor / 100);
+  return moneyLabel(amountMinor);
 }
 
 export function titleCase(value: string) {

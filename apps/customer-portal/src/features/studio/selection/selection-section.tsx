@@ -1,0 +1,111 @@
+"use client";
+
+import { LoaderCircle, Sparkles } from "lucide-react";
+import { useId, type ReactNode } from "react";
+import { Checkbox, Segmented } from "../controls/choice-controls";
+import { ToolSlider } from "../controls/tool-slider";
+import { cloudGate, engineInfo, type Capabilities, type EngineId, type ToolInfo } from "../engine/capabilities";
+import { engineChoice } from "../engine/engine-choice";
+import p from "../panel/panel.module.css";
+import styles from "../studio.module.css";
+import { selectionRequest, setEngine, setValue, toggleTool, toolOffer, withNewTools, type Draft, type Selection, type SelectionMode } from "./draft";
+import s from "./selection.module.css";
+import { engineLine, shownEngine } from "./selection-words";
+
+const engines: EngineId[] = ["local", "retouch4me"];
+
+function ToolRow({ mode, tool, draft, disabled, onChange }: {
+  mode: SelectionMode; tool: ToolInfo; draft: Draft; disabled: boolean; onChange: (draft: Draft) => void;
+}) {
+  const reasonId = useId();
+  const { available, reason } = toolOffer(tool, draft.engine, mode);
+  const entry = draft.tools[tool.id];
+  const on = available && Boolean(entry?.on);
+  return (
+    <li className={s.tool}>
+      <Checkbox label={tool.name} checked={on} disabled={disabled || !available} {...(reason ? { describedBy: reasonId } : {})}
+        onChange={() => onChange(toggleTool(draft, tool.id))} />
+      {reason && <p id={reasonId} className={s.reason}>{reason}</p>}
+      {on && <div className={s.sliders} role="group" aria-label={`${tool.name} settings`}>
+        {tool.engines[draft.engine].controls.map((control) => (
+          <ToolSlider key={control.key} label={control.label} min={control.min} max={control.max} fallback={control.default}
+            value={entry.values[control.key] ?? control.default} disabled={disabled}
+            onChange={(value) => onChange(setValue(draft, tool.id, control.key, value))} />
+        ))}
+      </div>}
+    </li>
+  );
+}
+
+/** Several tools in one job: the engine, a tick for each tool with its sliders, and the way to the price. It knows of no photo. */
+export function SelectionSection({
+  mode = "photo", capabilities, failed, onRetry, draft: made, onChange, disabled, rawPhoto = false, note, blocked, pricing, problem, onReview, children,
+}: {
+  /** `batch`: the ticks are for many photos, with no photo on the page. */
+  mode?: SelectionMode;
+  capabilities: Capabilities | undefined;
+  /** The capabilities answer couldn’t load. */
+  failed: boolean;
+  onRetry: () => void;
+  /** null until the capabilities are known. */
+  draft: Draft | null;
+  onChange: (draft: Draft) => void;
+  disabled: boolean;
+  rawPhoto?: boolean;
+  /** What is edited, when that is not what is on screen. */
+  note?: string;
+  /** Why nothing can start yet, said beside the button. */
+  blocked?: string;
+  pricing: boolean;
+  problem?: string;
+  onReview: (selection: Selection) => void;
+  /** How the job on screen ended or stands. */
+  children?: ReactNode;
+}) {
+  const cloudReasonId = useId();
+  if (!capabilities || !made) {
+    return (
+      <>
+        {children}
+        {failed ? <p role="alert" className={styles.toolMessage}>Tools couldn’t load. <button type="button" onClick={onRetry}>Retry</button></p>
+          : <p role="status" className={styles.toolMessage}>Loading tools…</p>}
+      </>
+    );
+  }
+  const draft = withNewTools(made, capabilities);
+  const { provider, cloudAllowed, cloudReason } = engineChoice({
+    providers: engines, chosen: draft.engine, rawPhoto, cloud: cloudGate(capabilities, failed),
+  });
+  // A job read back may name an engine this account can't use now: it stays shown as chosen, and nothing starts on it.
+  const engineOpen = provider === draft.engine;
+  const selection = selectionRequest(draft, capabilities);
+  const simulated = (engine: EngineId) => engineInfo(capabilities, engine).simulated;
+
+  return (
+    <>
+      {children}
+      <Segmented fill label="Processing method" value={draft.engine} disabled={disabled}
+        options={engines.map((engine) => ({
+          value: engine, label: shownEngine(engine, simulated(engine)),
+          ...(engine === "retouch4me" ? { disabled: !cloudAllowed, ...(cloudReason ? { describedBy: cloudReasonId } : {}) } : {}),
+        }))}
+        onChange={(engine) => onChange(setEngine(draft, capabilities, engine))} />
+      {cloudReason && <p id={cloudReasonId} className={styles.toolMessage}>{cloudReason}</p>}
+      <ul className={s.tools} aria-label="Tools">
+        {capabilities.tools.map((tool) => <ToolRow key={tool.id} mode={mode} tool={tool} draft={draft} disabled={disabled} onChange={onChange} />)}
+      </ul>
+      <p className={p.description}>{engineLine(draft.engine, simulated(draft.engine))}</p>
+      <p className={p.description}>No live preview for several tools together: you get the finished {mode === "batch" ? "photos" : "photo"}.</p>
+      {note && <p className={p.description}>{note}</p>}
+      {blocked && <p className={styles.toolMessage}>{blocked}</p>}
+      {problem && <p role="alert" className={styles.warning}>{problem}</p>}
+      <div className={p.actions}>
+        <button type="button" className={styles.primaryButton} disabled={disabled || Boolean(blocked) || !engineOpen || !selection}
+          onClick={() => { if (selection) onReview(selection); }}>
+          {pricing ? <LoaderCircle size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
+          {pricing ? "Checking the price…" : "Review and start"}
+        </button>
+      </div>
+    </>
+  );
+}

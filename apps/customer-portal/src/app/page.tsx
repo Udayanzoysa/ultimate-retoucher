@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Download, Images, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ArrowRight, Download, SlidersHorizontal, Sparkles } from "lucide-react";
+import { BeforeAfter } from "@/components/before-after";
 import { PublicLayout } from "@/components/public-layout";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
   openGraph: {
-    title: "Founders Photo Studio",
+    title: "Ultimate Retoucher",
     description: "Adjust color and light, retouch portraits, and compare edits before downloading.",
     images: ["/studio-preview.webp"],
   },
@@ -25,10 +26,9 @@ export default function HomePage() {
             <Link href="/portrait-volume" className="button button-public-outline">Windows app</Link>
           </div>
         </div>
-        <figure className="hero-figure">
-          <div className="hero-photo" role="img" aria-label="Sample portrait outdoors" />
-          <figcaption><Images size={16} aria-hidden="true" /> Studio sample</figcaption>
-        </figure>
+        {/* Both images come from public/studio-preview.webp, made with our own engine:
+            Skin Retouching (smoothing 80, texture 100, toneEvenness 70, sharpen 0), then Portrait Volume at its defaults. */}
+        <BeforeAfter original="/before-after/original.webp" result="/before-after/result.webp" alt="Sample portrait" width={1050} height={1312} caption="Sample portrait, retouched with Ultimate Retoucher’s own tools." />
       </section>
       <section className="public-frame public-features" aria-label="Studio capabilities">
         <article>
@@ -39,7 +39,7 @@ export default function HomePage() {
         <article>
           <Sparkles size={23} aria-hidden="true" />
           <h2>Retouch portraits</h2>
-          <p>Use Retouch4me Cloud for skin tone and blemish edits. Studio asks before sending your photo.</p>
+          <p>Edit skin tone and blemishes with Ultimate Retoucher. Your photo goes to Retouch4me Cloud only if you choose it and confirm.</p>
         </article>
         <article>
           <Download size={23} aria-hidden="true" />

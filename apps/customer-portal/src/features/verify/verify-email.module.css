@@ -1,0 +1,6 @@
+.panel{max-width:460px}
+.form{display:grid;gap:14px}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.actions button{flex:1 1 140px}
+.done{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.done p{margin:0}

@@ -1,0 +1,23 @@
+.wrap { overflow-wrap: anywhere; }
+.next { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.sub { margin: 0 0 12px; color: var(--color-text-muted); }
+
+.receipt { max-width: 640px; display: grid; gap: 16px; }
+.receiptHead { display: grid; gap: 4px; }
+.receiptHead h2 { margin: 0; font-size: 22px; }
+.receiptHead p { margin: 0; overflow-wrap: anywhere; }
+.rows { margin: 0; display: grid; }
+.rows > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--color-border-subtle); }
+.rows dt { overflow-wrap: anywhere; }
+.rows dd { margin: 0; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.total { font-weight: 700; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+@media (max-width: 550px) {
+  table.stack, .stack tbody, .stack tr, .stack td { display: block; min-width: 0; }
+  .stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .stack tr { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--color-border-subtle); }
+  .stack tr:last-child { border-bottom: 0; }
+  table.stack td { padding: 0; border: 0; }
+  .stack td::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 700; color: var(--color-text-muted); }
+}

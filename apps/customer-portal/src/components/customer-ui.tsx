@@ -13,7 +13,7 @@ export function Panel({ children, title, action, className = "" }: { children: R
 }
 
 export function Status({ value }: { value: string }) {
-  const Icon = ["completed", "approved", "active"].includes(value) ? CircleCheck : ["failed", "cancelled", "rejected", "suspended"].includes(value) ? XCircle : value === "processing" ? LoaderCircle : value === "pending" ? Clock : CircleDashed;
+  const Icon = ["completed", "approved", "active"].includes(value) ? CircleCheck : ["failed", "cancelled", "rejected", "suspended"].includes(value) ? XCircle : value === "processing" ? LoaderCircle : value === "pending" || value === "needs_review" ? Clock : CircleDashed;
   return <span className={`status status-${value}`}><Icon size={13} />{titleCase(value)}</span>;
 }
 
@@ -28,4 +28,14 @@ export function ErrorNotice({ error, onRetry }: { error: unknown; onRetry?: () =
 
 export function Empty({ title, detail, action }: { title: string; detail?: string; action?: ReactNode }) {
   return <div className="empty-state"><FolderOpen size={24} /><strong>{title}</strong>{detail && <p>{detail}</p>}{action}</div>;
+}
+
+export function Pager({ page, count, pageSize = 20, onPage }: { page: number; count: number; pageSize?: number; onPage: (page: number) => void }) {
+  const pages = Math.max(1, Math.ceil(count / pageSize));
+  if (pages === 1) return null;
+  return <nav className="pager" aria-label="Pages">
+    <button type="button" className="button button-secondary button-small" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+    <span aria-live="polite">Page {page} of {pages}</span>
+    <button type="button" className="button button-secondary button-small" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
+  </nav>;
 }

@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { test } from "node:test";
+import { costWords } from "../features/studio/panel/sections.ts";
+
+const srcDir = join(import.meta.dirname, "..");
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    if (!/\.tsx?$/.test(entry.name) || entry.name.endsWith(".test.ts")) return [];
+    return [path];
+  });
+}
+
+function offending(files: string[], bad: (line: string) => boolean): string[] {
+  return files.flatMap((file) =>
+    readFileSync(file, "utf8")
+      .split(/\r?\n/)
+      .flatMap((line, index) => (bad(line) ? [`${relative(srcDir, file).replaceAll("\\", "/")}:${index + 1}`] : [])),
+  );
+}
+
+test("no page says Founders", () => {
+  const found = offending(sourceFiles(srcDir), (line) => /Founders/.test(line) && !line.includes("github.com"));
+  assert.deepEqual(found, []);
+});
+
+test("the tools page is called Tools", () => {
+  const files = [join(srcDir, "app"), join(srcDir, "components")].flatMap(sourceFiles);
+  const found = offending(files, (line) => line.includes("Editing tools"));
+  assert.deepEqual(found, []);
+});
+
+function stringsAndText(line: string): string[] {
+  if (/^\s*(import|export)\b.*\bfrom\b/.test(line) || /^\s*import\s+["']/.test(line)) return [];
+  const quoted = line.match(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g) ?? [];
+  const jsx = [...line.matchAll(/>([^<>{}]+)(?=<)/g)].map((match) => match[1]);
+  const jsxEnd = [...line.matchAll(/>([^<>{}]+)$/g)].map((match) => match[1]);
+  return [...quoted, ...jsx, ...jsxEnd];
+}
+
+test("no page says token", () => {
+  const found = offending(sourceFiles(srcDir), (line) => stringsAndText(line).some((text) => /\btokens?\b/i.test(text)));
+  assert.deepEqual(found, []);
+});
+
+// Visible text only: string literals and JSX text. Import lines are skipped, so package names are not checked.
+// Links to github.com are addresses, not words.
+function visibleText(line: string): string[] {
+  return stringsAndText(line).filter((text) => !text.includes("github.com"));
+}
+
+test("every page names Ultimate Retoucher correctly", () => {
+  const found = offending(sourceFiles(srcDir), (line) =>
+    visibleText(line).some(
+      (text) =>
+        /Founders/.test(text) ||
+        [...text.matchAll(/ultimate[ \u00a0]+retoucher/gi)].some((match) => match[0] !== "Ultimate Retoucher"),
+    ),
+  );
+  assert.deepEqual(found, []);
+});
+
+// A straight apostrophe between two letters (don't), or an escaped one (don\'t), inside a string or JSX text.
+// The quote marks that wrap a string are not inside it, so code such as imports and attribute values is not caught.
+const straightApostrophe = /[A-Za-z]\\?'[A-Za-z]/;
+
+test("the billing words are written Simulated billing", () => {
+  const found = offending(sourceFiles(srcDir), (line) =>
+    visibleText(line).some((text) => [...text.matchAll(/simulated[ \u00a0]+billing/gi)].some((match) => match[0] !== "Simulated billing")),
+  );
+  assert.deepEqual(found, []);
+});
+
+test("a price of 0 is written No charge", () => {
+  assert.equal(costWords(0), "No charge");
+  const found = offending(sourceFiles(srcDir), (line) => visibleText(line).some((text) => /(^|[^\d,.$])0 credits?\b/.test(text)));
+  assert.deepEqual(found, []);
+});
+
+test("credit numbers outside the quote, job and batch views carry the billing note", () => {
+  const places: [place: string, file: string, shown: RegExp][] = [
+    ["the balance in the top bar", "components/customer-shell.tsx", /\{creditCount\(current\.available\)\}\s*<BillingNote \/>/],
+    ["the balance on the Credits page", "features/credits/credits.tsx", /"credits"\} available<\/span>\s*<BillingNote \/>/],
+    ["the editing rates", "features/credits/credits.tsx", /<Panel title="Editing rates">\s*<BillingNote \/>/],
+    ["the dashboard’s balance", "features/dashboard/dashboard.tsx", /\{creditCount\(balance\.data\.available\)\}<\/strong>\s*<BillingNote \/>/],
+    ["each tool’s price", "features/studio/workspace.tsx", /costNote=\{priceNote\(tool\.creditCost, capabilities\.data\)\}/],
+    ["the price under a tool’s name", "features/studio/panel/panel-section.tsx", /\{costNote && <small>\{costNote\}<\/small>\}/],
+    ["the old confirm dialog", "features/studio/workspace.tsx", /uses your credit balance\.[^\n]*<BillingNote \/>/],
+  ];
+  const missing = places.filter(([, file, shown]) => !shown.test(readFileSync(join(srcDir, file), "utf8"))).map(([place]) => place);
+  assert.deepEqual(missing, []);
+});
+
+test("visible text uses the typographic apostrophe", () => {
+  const found = offending(sourceFiles(srcDir), (line) => visibleText(line).some((text) => straightApostrophe.test(text)));
+  assert.deepEqual(found, []);
+});
+
+test("an empty list of jobs or edits speaks of single photos only and links to the batches", () => {
+  const lists: [file: string, heading: string, old: string][] = [
+    ["features/studio/gallery.tsx", "No single-photo jobs yet", "No jobs yet"],
+    ["features/history/history.tsx", "No single-photo edits yet", "No edits yet"],
+  ];
+  for (const [file, heading, old] of lists) {
+    const source = readFileSync(join(srcDir, file), "utf8");
+    assert.ok(source.includes(heading), `${file} says “${heading}”`);
+    assert.ok(!source.includes(old), `${file} no longer says “${old}”`);
+    assert.match(source, /<Link [^>]*href="\/workspace\/batch">Photos of your batches are on the Batches page\.<\/Link>/, file);
+  }
+});

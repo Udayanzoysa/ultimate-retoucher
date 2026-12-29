@@ -2,18 +2,26 @@
 
 import { CloudUpload, ImagePlus, LoaderCircle } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import { acceptList, RAW_WORDS } from "./camera-raw/raw-file";
 import styles from "./studio.module.css";
+
+function percent({ sent, total }: { sent: number; total: number }) {
+  return total > 0 ? Math.min(100, Math.floor((sent / total) * 100)) : 0;
+}
 
 export function FileDrop({
   label,
   onSelect,
   pending,
   compact = false,
+  progress,
 }: {
   label: string;
   onSelect: (file: File) => void;
   pending: boolean;
   compact?: boolean;
+  /** A Camera RAW going up in pieces: how much of it the server holds. */
+  progress?: { sent: number; total: number };
 }) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -36,7 +44,7 @@ export function FileDrop({
         id={inputId}
         type="file"
         hidden
-        accept="image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp"
+        accept={acceptList()}
         disabled={pending}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
@@ -54,9 +62,10 @@ export function FileDrop({
         onClick={() => inputRef.current?.click()}
       >
         {pending ? <LoaderCircle size={16} aria-hidden="true" /> : <CloudUpload size={16} aria-hidden="true" />}
-        {pending ? "Uploading…" : label}
+        {pending ? (progress ? `Uploading… ${percent(progress)}%` : "Uploading…") : label}
       </button>
-      {!compact && <small>JPEG, PNG or WebP · Up to 10 MB</small>}
+      {pending && progress && <progress className={styles.progress} value={progress.sent} max={progress.total || 1} aria-label="Upload progress" />}
+      {!compact && <small>{RAW_WORDS.dropHint}</small>}
     </div>
   );
 }

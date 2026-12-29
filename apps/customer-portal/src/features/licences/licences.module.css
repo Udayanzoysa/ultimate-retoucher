@@ -1,0 +1,15 @@
+.stack { display: grid; gap: 16px; }
+.licence { display: grid; gap: 12px; }
+.licenceHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.licenceHead h2 { margin: 0; overflow-wrap: anywhere; }
+.list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 12px; min-width: 0; background: var(--color-surface-raised); border: 1px solid var(--color-border-subtle); border-radius: 10px; }
+.info { display: grid; gap: 3px; min-width: 0; flex: 1 1 200px; }
+.info strong { overflow-wrap: anywhere; word-break: break-word; }
+.info span, .note { color: var(--color-text-muted); font-size: 13px; overflow-wrap: anywhere; }
+.row .button { white-space: normal; }
+.blocked { color: var(--color-danger); font-weight: 600; }
+.feedback { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.dialogActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.dialogActions button { flex: 1 1 130px; }
