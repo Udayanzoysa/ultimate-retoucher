@@ -6,7 +6,8 @@
     "dev": "next dev -H 127.0.0.1 -p 5173",
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 5173",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test --experimental-strip-types \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@founders/api-client": "workspace:*",
