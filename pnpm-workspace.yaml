@@ -1,6 +1,8 @@
 packages:
   - "apps/customer-portal"
   - "apps/admin-portal"
+  - "apps/retouch-desktop"
   - "packages/*"
 allowBuilds:
   esbuild: true
+  electron: true

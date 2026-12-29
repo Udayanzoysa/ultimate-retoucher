@@ -1,0 +1,1021 @@
+{
+  "resolved": [
+    {
+      "name": "heal only, cloud",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "heal"
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "heal",
+            "amount": 100
+          }
+        ],
+        "skipped": [],
+        "tasks": [
+          {
+            "Plugin": "Heal",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Layer": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "dodge and burn only, cloud",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "dodgeBurn"
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "dodgeBurn",
+            "amount": 100,
+            "warmth": 20
+          }
+        ],
+        "skipped": [],
+        "tasks": [
+          {
+            "Plugin": "Dodge Burn",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Alpha2": 0.2,
+            "Layer": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "fabric only, cloud",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "fabric"
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "fabric",
+            "amount": 100
+          }
+        ],
+        "skipped": [],
+        "tasks": [
+          {
+            "Plugin": "Fabric",
+            "Scale": 0,
+            "Alpha1": 0.39,
+            "Layer": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "dodge and burn + fabric, cloud: one request, exactly two tasks, vendor order",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "dodgeBurn",
+            "amount": 100,
+            "warmth": 20
+          },
+          {
+            "id": "fabric",
+            "amount": 100
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "dodgeBurn",
+            "amount": 100,
+            "warmth": 20
+          },
+          {
+            "id": "fabric",
+            "amount": 100
+          }
+        ],
+        "skipped": [],
+        "tasks": [
+          {
+            "Plugin": "Fabric",
+            "Scale": 0,
+            "Alpha1": 0.39,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Dodge Burn",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Alpha2": 0.2,
+            "Layer": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "heal + dodge and burn + fabric, cloud",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "heal"
+          },
+          {
+            "id": "dodgeBurn"
+          },
+          {
+            "id": "fabric"
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "heal",
+            "amount": 100
+          },
+          {
+            "id": "dodgeBurn",
+            "amount": 100,
+            "warmth": 20
+          },
+          {
+            "id": "fabric",
+            "amount": 100
+          }
+        ],
+        "skipped": [],
+        "tasks": [
+          {
+            "Plugin": "Heal",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Fabric",
+            "Scale": 0,
+            "Alpha1": 0.39,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Dodge Burn",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Alpha2": 0.2,
+            "Layer": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "all ten, cloud",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "heal"
+          },
+          {
+            "id": "mattifier"
+          },
+          {
+            "id": "dodgeBurn"
+          },
+          {
+            "id": "volume"
+          },
+          {
+            "id": "skinTone"
+          },
+          {
+            "id": "eyeVessels"
+          },
+          {
+            "id": "eyeBrilliance"
+          },
+          {
+            "id": "whiteTeeth"
+          },
+          {
+            "id": "fabric"
+          },
+          {
+            "id": "cleanBackdrop"
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "heal",
+            "amount": 100
+          },
+          {
+            "id": "mattifier",
+            "amount": 100
+          },
+          {
+            "id": "dodgeBurn",
+            "amount": 100,
+            "warmth": 20
+          },
+          {
+            "id": "volume",
+            "amount": 100
+          },
+          {
+            "id": "skinTone",
+            "amount": 100
+          },
+          {
+            "id": "eyeVessels",
+            "amount": 100
+          },
+          {
+            "id": "eyeBrilliance",
+            "amount": 100
+          },
+          {
+            "id": "whiteTeeth",
+            "amount": 100
+          },
+          {
+            "id": "fabric",
+            "amount": 100
+          },
+          {
+            "id": "cleanBackdrop",
+            "amount": 100
+          }
+        ],
+        "skipped": [],
+        "tasks": [
+          {
+            "Plugin": "Clean Backdrop",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Heal",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Fabric",
+            "Scale": 0,
+            "Alpha1": 0.39,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Eye Vessels",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Eye Brilliance",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Layer": 0
+          },
+          {
+            "Plugin": "White Teeth",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Mattifier",
+            "Scale": 0,
+            "Alpha1": 0.45,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Dodge Burn",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Alpha2": 0.2,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Skin Tone",
+            "Scale": 0,
+            "Alpha1": 0.75,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Portrait Volumes",
+            "Scale": 0,
+            "Alpha1": 1.0,
+            "Layer": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "amount zero is skipped, cloud",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "heal",
+            "amount": 0
+          },
+          {
+            "id": "mattifier",
+            "amount": 150
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "mattifier",
+            "amount": 150
+          }
+        ],
+        "skipped": [
+          {
+            "id": "heal",
+            "reason": "amount_zero"
+          }
+        ],
+        "tasks": [
+          {
+            "Plugin": "Mattifier",
+            "Scale": 0,
+            "Alpha1": 0.68,
+            "Layer": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "heal only, our engine: only heal is on, even tone 0",
+      "plan": "free",
+      "selection": {
+        "v": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "heal"
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "heal",
+            "amount": 100,
+            "sensitivity": 50,
+            "evenTone": 0
+          }
+        ],
+        "skipped": [],
+        "settings": {
+          "v": 2,
+          "heal": {
+            "on": true,
+            "amount": 100,
+            "sensitivity": 50,
+            "evenTone": 0,
+            "hand": []
+          },
+          "skinTone": {
+            "on": false,
+            "amount": 100
+          },
+          "dodgeBurn": {
+            "on": false,
+            "amount": 100
+          },
+          "volume": {
+            "on": false,
+            "amount": 100,
+            "framing": "auto",
+            "mask": null
+          },
+          "fabric": {
+            "on": false,
+            "amount": 100,
+            "creases": 60,
+            "colour": 30,
+            "marks": []
+          },
+          "eyeVessels": {
+            "on": false,
+            "amount": 100
+          },
+          "eyeBrilliance": {
+            "on": false,
+            "amount": 100
+          }
+        }
+      }
+    },
+    {
+      "name": "heal + dodge and burn, our engine",
+      "plan": "free",
+      "selection": {
+        "v": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "dodgeBurn",
+            "amount": 120
+          },
+          {
+            "id": "heal",
+            "amount": 80,
+            "sensitivity": 40,
+            "evenTone": 10
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "heal",
+            "amount": 80,
+            "sensitivity": 40,
+            "evenTone": 10
+          },
+          {
+            "id": "dodgeBurn",
+            "amount": 120
+          }
+        ],
+        "skipped": [],
+        "settings": {
+          "v": 2,
+          "heal": {
+            "on": true,
+            "amount": 80,
+            "sensitivity": 40,
+            "evenTone": 10,
+            "hand": []
+          },
+          "skinTone": {
+            "on": false,
+            "amount": 100
+          },
+          "dodgeBurn": {
+            "on": true,
+            "amount": 120
+          },
+          "volume": {
+            "on": false,
+            "amount": 100,
+            "framing": "auto",
+            "mask": null
+          },
+          "fabric": {
+            "on": false,
+            "amount": 100,
+            "creases": 60,
+            "colour": 30,
+            "marks": []
+          },
+          "eyeVessels": {
+            "on": false,
+            "amount": 100
+          },
+          "eyeBrilliance": {
+            "on": false,
+            "amount": 100
+          }
+        }
+      }
+    },
+    {
+      "name": "a very small amount still reaches the vendor, cloud",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "mattifier",
+            "amount": 1
+          },
+          {
+            "id": "fabric",
+            "amount": 1
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "mattifier",
+            "amount": 1
+          },
+          {
+            "id": "fabric",
+            "amount": 1
+          }
+        ],
+        "skipped": [],
+        "tasks": [
+          {
+            "Plugin": "Fabric",
+            "Scale": 0,
+            "Alpha1": 0.01,
+            "Layer": 0
+          },
+          {
+            "Plugin": "Mattifier",
+            "Scale": 0,
+            "Alpha1": 0.01,
+            "Layer": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "fabric with creases 0 and colour evenness 0 changes nothing and is skipped, our engine",
+      "plan": "free",
+      "selection": {
+        "v": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "heal"
+          },
+          {
+            "id": "fabric",
+            "amount": 100,
+            "creases": 0,
+            "colour": 0,
+            "marks": [
+              [
+                0.5,
+                0.6,
+                0.03
+              ]
+            ]
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "heal",
+            "amount": 100,
+            "sensitivity": 50,
+            "evenTone": 0
+          }
+        ],
+        "skipped": [
+          {
+            "id": "fabric",
+            "reason": "amount_zero"
+          }
+        ],
+        "settings": {
+          "v": 2,
+          "heal": {
+            "on": true,
+            "amount": 100,
+            "sensitivity": 50,
+            "evenTone": 0,
+            "hand": []
+          },
+          "skinTone": {
+            "on": false,
+            "amount": 100
+          },
+          "dodgeBurn": {
+            "on": false,
+            "amount": 100
+          },
+          "volume": {
+            "on": false,
+            "amount": 100,
+            "framing": "auto",
+            "mask": null
+          },
+          "fabric": {
+            "on": false,
+            "amount": 100,
+            "creases": 60,
+            "colour": 30,
+            "marks": []
+          },
+          "eyeVessels": {
+            "on": false,
+            "amount": 100
+          },
+          "eyeBrilliance": {
+            "on": false,
+            "amount": 100
+          }
+        }
+      }
+    },
+    {
+      "name": "fabric at amount 0 is skipped even without marks, our engine",
+      "plan": "free",
+      "selection": {
+        "v": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "dodgeBurn"
+          },
+          {
+            "id": "fabric",
+            "amount": 0
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "dodgeBurn",
+            "amount": 100
+          }
+        ],
+        "skipped": [
+          {
+            "id": "fabric",
+            "reason": "amount_zero"
+          }
+        ],
+        "settings": {
+          "v": 2,
+          "heal": {
+            "on": false,
+            "amount": 100,
+            "sensitivity": 50,
+            "evenTone": 0,
+            "hand": []
+          },
+          "skinTone": {
+            "on": false,
+            "amount": 100
+          },
+          "dodgeBurn": {
+            "on": true,
+            "amount": 100
+          },
+          "volume": {
+            "on": false,
+            "amount": 100,
+            "framing": "auto",
+            "mask": null
+          },
+          "fabric": {
+            "on": false,
+            "amount": 100,
+            "creases": 60,
+            "colour": 30,
+            "marks": []
+          },
+          "eyeVessels": {
+            "on": false,
+            "amount": 100
+          },
+          "eyeBrilliance": {
+            "on": false,
+            "amount": 100
+          }
+        }
+      }
+    },
+    {
+      "name": "fabric with marks and one of its two controls above 0 runs, our engine",
+      "plan": "free",
+      "selection": {
+        "v": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "fabric",
+            "amount": 100,
+            "creases": 0,
+            "colour": 40,
+            "marks": [
+              [
+                0.5,
+                0.6,
+                0.03
+              ]
+            ]
+          }
+        ]
+      },
+      "resolved": {
+        "version": 1,
+        "mapping": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "fabric",
+            "amount": 100,
+            "creases": 0,
+            "colour": 40,
+            "marks": [
+              [
+                0.5,
+                0.6,
+                0.03
+              ]
+            ]
+          }
+        ],
+        "skipped": [],
+        "settings": {
+          "v": 2,
+          "heal": {
+            "on": false,
+            "amount": 100,
+            "sensitivity": 50,
+            "evenTone": 0,
+            "hand": []
+          },
+          "skinTone": {
+            "on": false,
+            "amount": 100
+          },
+          "dodgeBurn": {
+            "on": false,
+            "amount": 100
+          },
+          "volume": {
+            "on": false,
+            "amount": 100,
+            "framing": "auto",
+            "mask": null
+          },
+          "fabric": {
+            "on": true,
+            "amount": 100,
+            "creases": 0,
+            "colour": 40,
+            "marks": [
+              [
+                0.5,
+                0.6,
+                0.03
+              ]
+            ]
+          },
+          "eyeVessels": {
+            "on": false,
+            "amount": 100
+          },
+          "eyeBrilliance": {
+            "on": false,
+            "amount": 100
+          }
+        }
+      }
+    }
+  ],
+  "refused": [
+    {
+      "name": "empty",
+      "plan": "free",
+      "selection": {
+        "v": 1,
+        "engine": "local",
+        "tools": []
+      },
+      "code": "empty_selection"
+    },
+    {
+      "name": "only zero amounts",
+      "plan": "free",
+      "selection": {
+        "v": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "heal",
+            "amount": 0
+          }
+        ]
+      },
+      "code": "empty_selection"
+    },
+    {
+      "name": "mattifier on our engine",
+      "plan": "free",
+      "selection": {
+        "v": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "heal"
+          },
+          {
+            "id": "mattifier"
+          }
+        ]
+      },
+      "code": "tool_unavailable"
+    },
+    {
+      "name": "fabric without marks on our engine",
+      "plan": "free",
+      "selection": {
+        "v": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "fabric"
+          }
+        ]
+      },
+      "code": "tool_unavailable"
+    },
+    {
+      "name": "unknown tool",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "sharpen"
+          }
+        ]
+      },
+      "code": "invalid_selection"
+    },
+    {
+      "name": "tool twice",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "heal"
+          },
+          {
+            "id": "heal"
+          }
+        ]
+      },
+      "code": "invalid_selection"
+    },
+    {
+      "name": "amount above the cloud maximum",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "heal",
+            "amount": 150
+          }
+        ]
+      },
+      "code": "invalid_selection"
+    },
+    {
+      "name": "control of the other engine",
+      "plan": "pro",
+      "selection": {
+        "v": 1,
+        "engine": "retouch4me",
+        "tools": [
+          {
+            "id": "heal",
+            "amount": 100,
+            "evenTone": 0
+          }
+        ]
+      },
+      "code": "invalid_selection"
+    },
+    {
+      "name": "newer version",
+      "plan": "free",
+      "selection": {
+        "v": 2,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "heal"
+          }
+        ]
+      },
+      "code": "selection_version"
+    },
+    {
+      "name": "unknown engine",
+      "plan": "free",
+      "selection": {
+        "v": 1,
+        "engine": "auto",
+        "tools": [
+          {
+            "id": "heal"
+          }
+        ]
+      },
+      "code": "invalid_selection"
+    },
+    {
+      "name": "only a fabric that changes nothing, our engine",
+      "plan": "free",
+      "selection": {
+        "v": 1,
+        "engine": "local",
+        "tools": [
+          {
+            "id": "fabric",
+            "amount": 100,
+            "creases": 0,
+            "colour": 0,
+            "marks": [
+              [
+                0.5,
+                0.6,
+                0.03
+              ]
+            ]
+          }
+        ]
+      },
+      "code": "empty_selection"
+    }
+  ]
+}
