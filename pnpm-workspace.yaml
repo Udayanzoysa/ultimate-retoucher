@@ -6,3 +6,6 @@ packages:
 allowBuilds:
   esbuild: true
   electron: true
+  # Squirrel.Windows only (from electron-builder). The desktop app ships an NSIS installer, so its script never runs.
+  # Listing it as reviewed keeps CI installs (Vercel) from failing with ERR_PNPM_IGNORED_BUILDS.
+  electron-winstaller: false
