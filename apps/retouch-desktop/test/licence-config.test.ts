@@ -34,3 +34,9 @@ test("a bad baked origin fails when the origins are chosen, not at the first req
     assert.throws(() => originsFor(bad, { packaged: false, env: {} }));
   }
 });
+test("the release ships the production licence key prod-k1, and an installed release build uses it without overrides", () => {
+  const prod = { kid: "prod-k1", publicKey: "pnNanww-f7gtovBXYlOZPsjsyxmLdjso2d9VaZ4FV7M" };
+  assert.deepEqual(SHIPPED_KEYS, [prod]);
+  assert.equal(Buffer.from(prod.publicKey, "base64url").length, 32);
+  assert.deepEqual(licenceKeys(build, { packaged: true, env: {} }), [prod]);
+});
