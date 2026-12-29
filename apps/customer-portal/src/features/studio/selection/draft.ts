@@ -18,7 +18,7 @@ export function toolOffer(tool: ToolInfo, engine: EngineId, mode: SelectionMode 
     const needs = `${tool.name} with Standard needs the clothes marked`;
     return {
       available: false,
-      reason: mode === "batch" ? `${needs} on each photo, so it is not part of a batch.` : `${needs}. Use the ${tool.name} tool below.`,
+      reason: mode === "batch" ? `${needs} on each photo, so it is not part of a batch.` : `${needs}. Use the ${tool.name} tool in More tools.`,
     };
   }
   return { available, reason: null };
