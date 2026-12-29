@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ChangeEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, type ChangeEvent, type CSSProperties, type KeyboardEvent } from "react";
 
 /** How far each key moves the slider. Shift makes the arrows move by 10. */
 const KEY_STEPS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 };
@@ -88,8 +88,9 @@ export function ToolSlider({ label, value, min, max, fallback, disabled = false,
     if (!disabled && value !== fallback) onCommit(fallback, false);
   };
 
+  const progress = Math.min(100, Math.max(0, (value - min) / Math.max(1, max - min) * 100));
   return (
-    <div className="slider">
+    <div className="slider" style={{ "--slider-progress": progress + "%" } as CSSProperties}>
       <div className="slider-head">
         <label htmlFor={id}>{label}</label>
         <output htmlFor={id} className="slider-value">{show ? show(value) : value}</output>
