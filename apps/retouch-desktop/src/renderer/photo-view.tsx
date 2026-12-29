@@ -520,11 +520,13 @@ const NO_MISSING = () => undefined;
 
 export function OpenPhoto({
   photo, onFind, scale, onBox, onStep, onToggle, tools, settings, before, act, strokes, showChanges = null, hand = null, skin = null, pick = null,
-  onEdit = NO_EDIT, onMaskMissing = NO_MISSING, pan: held, onPan, compare = false, rawPreview = false, children,
+  onEdit = NO_EDIT, onMaskMissing = NO_MISSING, pan: held, onPan, compare = false, rawPreview = false, rawScreenUrl, rawFilter, children,
 }: {
   photo: PhotoView;
   /** Camera RAW draws its developed screen copy directly, without a Retoucher compositor. */
   rawPreview?: boolean;
+  rawScreenUrl?: string | null;
+  rawFilter?: string;
   onFind: ((photoId: string) => void) | null;
   scale: number | null;
   /** The box the photo is placed in (CSS px) and whether it is Compare's first pane (true) or the stage (false). */
@@ -831,8 +833,8 @@ export function OpenPhoto({
       {photo.status === "ready" && photo.screenUrl ? (
         <>
           {/* Loaded with CORS so the Result view may read its pixels; the media protocol allows only this app. */}
-          <img ref={after.image} className={imageClass} src={photo.screenUrl} alt={photo.name} draggable={false}
-            style={comparing ? undefined : place} crossOrigin="anonymous" onLoad={after.loadBase} />
+          <img ref={after.image} className={imageClass} src={rawScreenUrl ?? photo.screenUrl} alt={photo.name} draggable={false}
+            style={comparing ? undefined : rawFilter ? { ...place, filter: rawFilter } : place} crossOrigin="anonymous" onLoad={after.loadBase} />
           {/* One canvas, kept across Compare: over the photo in Result, over the whole stage in Compare. */}
           {!rawPreview && <canvas ref={after.canvasRef} className={comparing ? "stage-compare" : afterClass} style={comparing ? undefined : place}
             aria-hidden="true" />}

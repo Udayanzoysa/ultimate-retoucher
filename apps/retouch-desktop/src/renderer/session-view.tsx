@@ -21,6 +21,9 @@ import { EMPTY_HISTORY, forget, push, redo, sameSettings, undo, type History } f
 import { START_SIZES, type HandMode, type HandSizes } from "./marks.ts";
 import { useMenu } from "./menu-commands.ts";
 import { sessionMenu } from "./menu-state.ts";
+import { EditorIcon, EditorRail } from "./editor-rail.tsx";
+import { RawHistogram } from "./raw-histogram.tsx";
+import { rawPreviewFilter } from "./raw-preview-filter.ts";
 import { RawSection, useRaw } from "./raw-panel.tsx";
 import { DEFAULT_RETOUCH } from "../shared/retouch.ts";
 import { panelModel, parseRecipe, recipeFromModel, sameRecipe, upgradeRecipe, type RawRecipeV2 } from "../shared/raw.ts";
@@ -129,6 +132,14 @@ export function SessionView({ state, session, act, children }: { state: AppState
   const [rawRowOpen, setRawRowOpen] = useState(true);
   const [rawTransition, setRawTransition] = useState<string | null>(null);
   const rawBusy = rawTransition !== null;
+  const [leaveRaw, setLeaveRaw] = useState<(() => void) | null>(null);
+  const leaveRawDialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = leaveRawDialog.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [leaveRaw]);
   // Another photo opens in Result: set while rendering, so it is never drawn in the last photo's Original first.
   const view = viewFor(chosenView, open?.id ?? null);
   if (view !== chosenView) setChosenView(view);
@@ -149,6 +160,17 @@ export function SessionView({ state, session, act, children }: { state: AppState
   const expandedTool = openRow === null || openRow === "skinMask" || openRow === "raw" || isCloudTool(openRow) ? null : openRow;
   const skin = useSkinMask(open, skinOpen, act);
   const raw = useRaw(open, act);
+  const readyPreview = useRef<{ id: string; url: string; recipe: RawRecipeV2 } | null>(null);
+  const stored = raw.raw;
+  if (editingRaw && open?.screenUrl && stored?.state === "ready" && !stored.newer && stored.recipe.v === 2) {
+    readyPreview.current = { id: open.id, url: open.screenUrl, recipe: stored.recipe };
+  } else if (!editingRaw || readyPreview.current?.id !== open?.id) {
+    readyPreview.current = null;
+  }
+  const rawScreenUrl = readyPreview.current?.url ?? open?.screenUrl;
+  const rawFilter = readyPreview.current && raw.shown && rawPreviewFilter(readyPreview.current.recipe, raw.shown.recipe);
+  const rawDirty = editingRaw && !!open?.rawWorkspace?.hasApplied
+    && (open.rawWorkspace.dirty === true || !!(raw.raw && raw.shown && !sameRecipe(raw.raw.recipe, raw.shown.recipe)));
   const rawPickAllowed = pickAllowed({ row: editingRaw && rawRowOpen ? "raw" : null, panelHidden, handMode, compare: compare.on });
   const rawPick = useRawPick(open, raw, rawPickAllowed);
   const [curvePhoto, setCurvePhoto] = useState<string | null>(null);
@@ -170,16 +192,16 @@ export function SessionView({ state, session, act, children }: { state: AppState
     setCrop({ photoId: open.id, key: raw.raw.recipeKey, recipe });
   } : undefined;
   useEffect(() => { if (crop && !cropActive) setCrop(null); }, [crop, cropActive]);
-  const enterRaw = async () => {
-    if (!open || rawBusy) return;
-    setRawTransition(open.id);
+  const enterRaw = async (photo: PhotoView) => {
+    if (!photo.raw || rawBusy) return;
+    setRawTransition(photo.id);
     setHandMode(null);
     setCompare({ on: false });
     setChosenView(RESULT_VIEW);
     setRawRowOpen(true);
     setPanelHidden(false);
     try {
-      await act(retouch.beginRawWorkspace(open.id));
+      return (await act(retouch.beginRawWorkspace(photo.id))).ok;
     } finally {
       setRawTransition(null);
     }
@@ -189,10 +211,38 @@ export function SessionView({ state, session, act, children }: { state: AppState
     setRawTransition(open.id);
     try {
       const flushed = await rawPick.flush();
-      if (flushed.ok) await act(retouch.finishRawWorkspace(open.id, discard));
+      if (flushed.ok) return (await act(retouch.finishRawWorkspace(open.id, discard))).ok;
     } finally {
       setRawTransition(null);
     }
+  };
+  const resolveLeave = async (discard: boolean) => {
+    if (await finishRaw(discard)) {
+      setLeaveRaw(null);
+      leaveRaw?.();
+    }
+  };
+  const selectTool = (row: PanelRow | null) => {
+    setOpenRow(row);
+    if (row === "skinMask") setCompare({ on: false });
+  };
+  const navigate = (next: () => void) => {
+    if (rawBusy) return;
+    if (rawDirty) setLeaveRaw(() => next);
+    else next();
+  };
+  const selectRail = (row: PanelRow) => {
+    if (!open || rawBusy) return;
+    if (row === "raw") {
+      if (!editingRaw) void enterRaw(open);
+      return;
+    }
+    if (!editingRaw) {
+      selectTool(openRow === row ? null : row);
+      return;
+    }
+    if (!open.rawWorkspace?.hasApplied || rawDirty) setLeaveRaw(() => () => selectTool(row));
+    else void finishRaw(false).then((ok) => { if (ok) selectTool(row); });
   };
   const toggleRawPick = () => {
     setCurvePhoto(null);
@@ -269,8 +319,11 @@ export function SessionView({ state, session, act, children }: { state: AppState
   const drop = useFileDrop((paths) => void act(retouch.dropPaths(lightroom ? null : session.id, paths)));
   const find = lightroom ? null : (photoId: string) => void act(retouch.relinkPhoto(photoId));
   const openPhoto = (id: string, byDoubleClick = false) => {
-    setOpenId(id);
-    setSelection((now) => opened(now, id, byDoubleClick));
+    if (id === openId) return;
+    navigate(() => {
+      setOpenId(id);
+      setSelection((now) => opened(now, id, byDoubleClick));
+    });
   };
   // Zoom in true screen pixels, never past the screen copy: scale 1 is one photo pixel per device pixel.
   const canZoom = open !== null && zoomable(open) && box !== null;
@@ -313,9 +366,8 @@ export function SessionView({ state, session, act, children }: { state: AppState
   }, [wantEyes, compare.on, box]);
   const pick = (id: string, how: PickHow) => {
     const opens = openId !== null && !how.toggle && !how.range;
-    setSelection((now) => (opens ? opened(now, id) : picked(now, photos, id, how)));
-    // In the filmstrip a plain click shows that photo.
-    if (opens) setOpenId(id);
+    if (opens) openPhoto(id);
+    else setSelection((now) => picked(now, photos, id, how));
   };
 
   /**
@@ -351,8 +403,8 @@ export function SessionView({ state, session, act, children }: { state: AppState
 
   // The keys: Ctrl or Cmd + A selects all, Escape closes or clears (after leaving a hand mode); from the photos, the
   // arrows move (Shift extends) and Enter opens.
-  const latest = useRef({ photos, selection, openId, zoomable: scale !== null, zoomBy, zoomFit, viewKeys });
-  latest.current = { photos, selection, openId, zoomable: scale !== null, zoomBy, zoomFit, viewKeys };
+  const latest = useRef({ photos, selection, openId, zoomable: scale !== null, zoomBy, zoomFit, viewKeys, navigate, openPhoto });
+  latest.current = { photos, selection, openId, zoomable: scale !== null, zoomBy, zoomFit, viewKeys, navigate, openPhoto };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
@@ -361,7 +413,7 @@ export function SessionView({ state, session, act, children }: { state: AppState
         return;
       }
       if (belongsElsewhere(event.target)) return;
-      const { photos, selection, openId, zoomable, zoomBy, zoomFit } = latest.current;
+      const { photos, selection, openId, zoomable, zoomBy, zoomFit, navigate, openPhoto } = latest.current;
       const command = event.ctrlKey || event.metaKey;
       if (command && !event.altKey && event.key.toLowerCase() === "a") {
         event.preventDefault();
@@ -385,7 +437,7 @@ export function SessionView({ state, session, act, children }: { state: AppState
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        if (openId) setOpenId(null);
+        if (openId) navigate(() => setOpenId(null));
         else setSelection(NOTHING);
         return;
       }
@@ -394,8 +446,7 @@ export function SessionView({ state, session, act, children }: { state: AppState
       if (!onTile) return;
       if (event.key === "Enter" && !openId && selection.focus) {
         event.preventDefault();
-        setOpenId(selection.focus);
-        setSelection(opened(selection, selection.focus));
+        openPhoto(selection.focus);
         return;
       }
       const step = STEPS[event.key];
@@ -409,8 +460,8 @@ export function SessionView({ state, session, act, children }: { state: AppState
         setSelection({ ids: range(photos, selection.anchor, next), anchor: selection.anchor, focus: next });
         return;
       }
-      setSelection(openId ? opened(selection, next) : only(next));
-      if (openId) setOpenId(next);
+      if (openId) openPhoto(next);
+      else setSelection(only(next));
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -545,6 +596,7 @@ export function SessionView({ state, session, act, children }: { state: AppState
   const shownId = open?.id ?? null;
   const toolsFor = useRef<{ id: string; engine: EngineId; editingRaw: boolean } | null>(null);
   useEffect(() => {
+    setOpenRow(null);
     setLive(null);
     setHandMode(null);
     setHandSizes((sizes) => (sizes.spot === null && sizes.mark === null ? sizes : { ...sizes, spot: null, mark: null }));
@@ -558,6 +610,7 @@ export function SessionView({ state, session, act, children }: { state: AppState
   useEffect(() => {
     if (ownEngine) return;
     setHandMode(null);
+    setOpenRow((row) => row === "skinMask" ? null : row);
     setCompare({ on: false });
   }, [ownEngine]);
   useEffect(() => () => {
@@ -625,7 +678,7 @@ export function SessionView({ state, session, act, children }: { state: AppState
         <p className="brand brand-quiet">
           <img className="brand-mark" src="brand/ur-retouch-64.png" alt="" width={24} height={24} /><span className="brand-name">Ultimate Retoucher</span>
         </p>
-        <button type="button" className="button button-quiet back" onClick={() => void act(retouch.closeSession())}>
+        <button type="button" className="button button-quiet back" onClick={() => navigate(() => void act(retouch.closeSession()))}>
           <BackIcon />Sessions
         </button>
         <h1 className="session-title">
@@ -639,17 +692,6 @@ export function SessionView({ state, session, act, children }: { state: AppState
         <span className="muted count">{photoCount(photos.length)}</span>
         {lightroom && <span className="tag">Lightroom</span>}
         <div className="topbar-actions">
-          {editingRaw ? (
-            <>
-              {open?.rawWorkspace?.hasApplied && <button type="button" className="button" disabled={rawBusy}
-                onClick={() => void finishRaw(true)}>Return without applying</button>}
-              <button type="button" className="button button-primary"
-                disabled={rawBusy || open?.status !== "ready" || !raw.shown || raw.shown.newer || raw.shown.state === "failed" || !!cropActive}
-                onClick={() => void finishRaw(false)}>
-                {rawBusy ? "Developing…" : open?.rawWorkspace?.hasApplied ? "Apply RAW changes" : "Open in Retoucher"}
-              </button>
-            </>
-          ) : null}
           <AccountStatus account={state.account} />
         </div>
       </header>
@@ -661,15 +703,13 @@ export function SessionView({ state, session, act, children }: { state: AppState
           {open && (
             <>
               {raw.shown && usesNeutral(raw.shown) && <span className="tag" data-raw-label="neutral">Neutral</span>}
-              {open.raw && !editingRaw && <button type="button" className="button button-small" disabled={rawBusy}
-                onClick={() => void enterRaw()}>Edit Camera RAW</button>}
               {!editingRaw && (skinOpen ? <SkinLooks skin={skin} disabled={!canCompare} /> : (
                 <>
                   {/* No Result or Original where there is no result to name: a Retouch4me Cloud session, or a photo that isn't ready. */}
                   {canCompare && (
-                    <button type="button" className="button button-quiet button-small view-choice" data-view={view.original ? "original" : "result"}
+                    <button type="button" className="button button-quiet button-small button-icon view-choice editor-tooltip" data-view={view.original ? "original" : "result"}
                       aria-label={viewButton.action} disabled={compare.on} onMouseDown={keepFocus}
-                      onClick={() => setChosenView({ photoId: open.id, original: !view.original })}>{viewButton.text}</button>
+                      onClick={() => setChosenView({ photoId: open.id, original: !view.original })}><EditorIcon name="eye" /><span aria-hidden="true">{viewButton.action}</span></button>
                   )}
                   <ShowChangesToggle on={canCompare && showChanges} disabled={!canCompare || compare.on} onToggle={() => setShowChanges((on) => !on)} />
                 </>
@@ -696,12 +736,12 @@ export function SessionView({ state, session, act, children }: { state: AppState
         )}
         {open && openSettings && (
           <OpenPhoto photo={open} onFind={find} scale={scale} onBox={setBoxIfNew} onStep={zoomBy} onToggle={zoomToggle}
-            rawPreview={editingRaw} tools={openTools} settings={editingRaw ? DEFAULT_RETOUCH : openSettings} before={showBefore} act={act} strokes={strokes}
+            rawPreview={editingRaw} rawScreenUrl={editingRaw ? rawScreenUrl : undefined} rawFilter={rawFilter || undefined} tools={openTools} settings={editingRaw ? DEFAULT_RETOUCH : openSettings} before={showBefore} act={act} strokes={strokes}
             pan={held} onPan={setHeld} compare={!editingRaw && compare.on}
             showChanges={canCompare && !compare.on ? showModeOf(showChanges, expandedTool, handMode) : null}
             hand={handMode !== null && canCompare && !skinOpen && !compare.on ? { mode: handMode, sizes: handSizes } : null}
             skin={skinOpen ? { answer: skin.answer, view: viewOf(skin.settings, skin.look) } : null}
-            pick={rawBusy ? null : curveOn ? { line: "Drag up or down on the photo to adjust that tone.", onCurve: adjustPhotoCurve }
+            pick={rawBusy || rawFilter ? null : curveOn ? { line: "Drag up or down on the photo to adjust that tone.", onCurve: adjustPhotoCurve }
               : colorMode ? { line: "Click a colored area on the photo.", onPoint: pickPhotoColor }
               : rawPick.on ? { line: rawPick.line, onPoint: rawPick.point } : null}
             onEdit={edit} onMaskMissing={reportMissing}>
@@ -712,10 +752,20 @@ export function SessionView({ state, session, act, children }: { state: AppState
         )}
         {!panelHidden && (editingRaw && open ? (
           <aside className="info retouch-panel" aria-label="Camera RAW workspace">
+            <RawHistogram url={rawScreenUrl ?? null} />
             <fieldset className="tool-list" disabled={open.status !== "ready" || rawBusy}>
               <RawSection raw={raw} pick={{ on: rawPick.on, can: rawPick.can, onToggle: toggleRawPick }}
                 curveTarget={curveTarget} colorTarget={colorTarget} open={rawRowOpen} onToggle={() => setRawRowOpen(!rawRowOpen)} />
             </fieldset>
+            <div className="raw-workspace-actions">
+              {open?.rawWorkspace?.hasApplied && <button type="button" className="button" disabled={rawBusy}
+                onClick={() => void finishRaw(true)}>Return without applying</button>}
+              <button type="button" className="button button-primary"
+                disabled={rawBusy || open?.status !== "ready" || !raw.shown || raw.shown.newer || raw.shown.state === "failed" || !!cropActive}
+                onClick={() => void finishRaw(false)}>
+                {rawBusy ? "Developing…" : open?.rawWorkspace?.hasApplied ? "Apply RAW changes" : "Open in Retoucher"}
+              </button>
+            </div>
             <details className="panel-section">
               <summary className="section-toggle">Photo info</summary>
               <div className="panel-section-body"><PhotoDetails photo={open} onFind={find} /></div>
@@ -726,10 +776,7 @@ export function SessionView({ state, session, act, children }: { state: AppState
             checking={checkingEngine} onChecking={setCheckingEngine} act={act} />}
             settings={openSettings} cloud={openValues.cloud} tools={openTools} locked={toolsLocked(state.account.state)} lockedLine={lockedWords(state.account.state)} onAccount={() => setAccountOpen(true)} skin={skin} onFind={find}
             mode={handMode} sizes={handSizes} onMode={setHandMode} onSizes={setHandSizes}
-            onExpanded={(row) => {
-              setOpenRow(row);
-              if (row === "skinMask") setCompare({ on: false }); // Skin Mask's view and Compare are never on together
-            }}
+            expanded={openRow} onExpanded={selectTool}
             strokeFailed={strokeFailed} maskMissing={maskIsMissing}
             zoomToEyes={{ reason: "reason" in eyesState ? eyesState.reason : null }} onZoomToEyes={toEyes}
             apply={{
@@ -744,9 +791,22 @@ export function SessionView({ state, session, act, children }: { state: AppState
             onCloudChange={(values, key) => changeValues(open.id, values, key)}
             onRetry={(tool) => void act(retouch.retryTool(open.id, tool))} />
         ) : (
-          <PhotoInfo photo={focused} selected={selection.ids.size} onFind={find} />
+          <PhotoInfo photo={focused} selected={selection.ids.size} onFind={find}
+            onRaw={selection.ids.size === 1 && focused?.raw && focused.status === "ready" ? () => {
+              void enterRaw(focused).then((ok) => { if (ok) openPhoto(focused.id); });
+            } : undefined} />
         ))}
+        {open && !panelHidden && <EditorRail active={editingRaw ? "raw" : openRow} hasRaw={!!open.raw} premium={!ownEngine} onSelect={selectRail} />}
       </div>
+      {leaveRaw && <dialog ref={leaveRawDialog} className="dialog raw-leave-dialog" aria-labelledby="leave-raw-title"
+        onCancel={(event) => { event.preventDefault(); if (!rawBusy) setLeaveRaw(null); }}>
+        <h2 id="leave-raw-title">Apply Camera RAW changes?</h2>
+        <div className="raw-workspace-actions">
+          <button type="button" className="button" disabled={rawBusy} onClick={() => setLeaveRaw(null)}>Cancel</button>
+          {open?.rawWorkspace?.hasApplied && <button type="button" className="button" disabled={rawBusy} onClick={() => void resolveLeave(true)}>Discard</button>}
+          <button type="button" className="button button-primary" disabled={rawBusy} onClick={() => void resolveLeave(false)}>Apply</button>
+        </div>
+      </dialog>}
       <ExportQueue queue={state.exports} act={act} />
       {cropActive && crop && cropUrl && <RawCropDialog url={cropUrl} geometry={crop.recipe.geometry}
         onClose={() => setCrop(null)} onApply={(geometry) => {

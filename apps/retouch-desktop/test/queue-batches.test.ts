@@ -12,36 +12,36 @@ const item = (id: string, batchId: string, status: ExportStatus): QueueItem =>
   ({ id, place: 1, batchId, batchName: "Name", photoId: id, photoName: `${id}.jpg`, kind: "export", status, message: null, targetPath: null });
 
 test("batchLine counts photos and states", () => {
-  assert.equal(batchLine(batch("Web sRGB 2048 px", { done: 5, failed: 1 })), "Web sRGB 2048 px · Ultimate Retoucher · 6 photos · 5 done · 1 failed");
-  assert.equal(batchLine(batch("Web", { working: 1 })), "Web · Ultimate Retoucher · 1 photo · 1 exporting");
-  assert.equal(batchLine(batch("Web", { waiting: 1200 })), "Web · Ultimate Retoucher · 1,200 photos · 1,200 waiting");
+  assert.equal(batchLine(batch("Web sRGB 2048 px", { done: 5, failed: 1 })), "Web sRGB 2048 px · Standard · 6 photos · 5 done · 1 failed");
+  assert.equal(batchLine(batch("Web", { working: 1 })), "Web · Standard · 1 photo · 1 exporting");
+  assert.equal(batchLine(batch("Web", { waiting: 1200 })), "Web · Standard · 1,200 photos · 1,200 waiting");
 });
 
 test("the batch line and the controls that run it again name its engine", () => {
   const cloud = { ...batch("Web", { failed: 2 }), engine: "retouch4me" as const };
-  assert.equal(batchLine(cloud), "Web · Retouch4me Cloud · 2 photos · 2 failed");
-  assert.equal(retryLabel("Retry failed", "retouch4me"), "Retry failed with Retouch4me Cloud");
-  assert.equal(retryLabel("Retry", "local"), "Retry with Ultimate Retoucher");
+  assert.equal(batchLine(cloud), "Web · Premium · 2 photos · 2 failed");
+  assert.equal(retryLabel("Retry failed", "retouch4me"), "Retry failed with Premium");
+  assert.equal(retryLabel("Retry", "local"), "Retry with Standard");
 });
 
 test("Resume names the engines it starts, and the photos it sends to the cloud with the most they cost", () => {
   const none = { photos: 0, credits: 0 };
   assert.equal(resumeLabel([], none), "Resume");
-  assert.equal(resumeLabel(["local"], none), "Resume with Ultimate Retoucher");
-  assert.equal(resumeLabel(["retouch4me"], none), "Resume with Retouch4me Cloud"); // the jobs of all are there already
-  assert.equal(resumeLabel(["retouch4me"], { photos: 1, credits: 1 }), "Resume with Retouch4me Cloud (1 photo, up to 1 credit)");
+  assert.equal(resumeLabel(["local"], none), "Resume with Standard");
+  assert.equal(resumeLabel(["retouch4me"], none), "Resume with Premium"); // the jobs of all are there already
+  assert.equal(resumeLabel(["retouch4me"], { photos: 1, credits: 1 }), "Resume with Premium (1 photo, up to 1 credit)");
   assert.equal(resumeLabel(["local", "retouch4me"], { photos: 1200, credits: 2400 }),
-    "Resume with Ultimate Retoucher and Retouch4me Cloud (1,200 photos, up to 2,400 credits)");
+    "Resume with Standard and Premium (1,200 photos, up to 2,400 credits)");
 });
 
-test("a cloud row that runs is not called Exporting: it is with Retouch4me Cloud", () => {
+test("a cloud row that runs is not called Exporting: it is with Premium", () => {
   assert.deepEqual([stateWord("working", "local"), stateWord("working", "retouch4me")], ["Exporting", "In cloud"]);
   assert.deepEqual([stateWord("waiting", "retouch4me"), stateWord("failed", "retouch4me")], ["Waiting", "Failed"]);
 });
 
 test("batchLine orders the counts exporting, waiting, done, failed, stopped", () => {
   assert.equal(batchLine(batch("X", { stopped: 1, failed: 2, done: 3, waiting: 4, working: 5 })),
-    "X · Ultimate Retoucher · 15 photos · 5 exporting · 4 waiting · 3 done · 2 failed · 1 stopped");
+    "X · Standard · 15 photos · 5 exporting · 4 waiting · 3 done · 2 failed · 1 stopped");
 });
 
 test("queueCounts adds the batches up for the header, zero counts left out", () => {

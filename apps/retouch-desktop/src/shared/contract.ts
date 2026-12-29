@@ -29,7 +29,7 @@ export interface PhotoView { id: string; name: string; folder: string; status: P
   /** Whether another photo’s tools can be applied to it: it is ready, and no newer version of the app wrote its tools. */
   takesTools: boolean;
   raw: RawSettings | null;
-  rawWorkspace?: { editing: boolean; hasApplied: boolean } }
+  rawWorkspace?: { editing: boolean; hasApplied: boolean; dirty?: boolean } }
 export type ToolState = "off" | "preparing" | "ready" | "none" | "failed";
 export interface ChangeInfo { name: ChangeName; width: number; height: number; channels: 1 | 3 | 4 }
 /** A picture of half floats as the engine gives it: `channels` values a pixel, rows from the top. */

@@ -81,8 +81,6 @@ button:not(:disabled) { cursor: pointer; }
 .drop-area { max-width: none; min-height: 240px; align-content: center; justify-items: center; gap: 8px; padding: 28px 22px; }
 .drop-title { color: var(--color-text); font-size: 17px; font-weight: 600; }
 .drop-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
-.type-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
-.type-chips .tag { margin-left: 0; }
 .import-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-height: 100%; padding: 14px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); background: var(--color-surface); }
 .import-panel h2 { font-size: 15px; font-weight: 600; }
 .import-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
@@ -110,9 +108,9 @@ button:not(:disabled) { cursor: pointer; }
 /* Session view: photos, open photo, info */
 .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "bar info" "main info"; }
 .workspace.no-panel { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "main"; }
-.workspace.has-photo { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar info" "main info" "strip strip"; }
+.workspace.has-photo { grid-template-columns: minmax(0, 1fr) minmax(260px, 320px) 48px; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar info rail" "main info rail" "strip info rail"; }
 .workspace.has-photo.no-panel { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "main" "strip"; }
-.workspace.has-photo.no-strip { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "bar info" "main info"; }
+.workspace.has-photo.no-strip { grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "bar info rail" "main info rail"; }
 .workspace.has-photo.no-panel.no-strip { grid-template-areas: "bar" "main"; }
 .view-bar { grid-area: bar; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 4px 10px; background: var(--color-chrome); border-bottom: 1px solid var(--color-border-subtle); }
 .view-bar-start, .view-bar-end { display: flex; align-items: center; gap: 6px; }
@@ -218,8 +216,6 @@ button.tool-name:hover:not(:disabled) { border-color: var(--color-border-control
 .engine-option { display: flex; align-items: flex-start; gap: 8px; }
 .engine-option:has(input:not(:disabled)) { cursor: pointer; }
 .engine-option input { margin: 3px 0 0; accent-color: var(--color-accent); }
-.engine-name { font-weight: 600; }
-.engine-option:has(input:disabled) .engine-name { color: var(--color-text-muted); }
 .engine-note { padding: 0 16px 10px; color: var(--color-text-muted); font-size: 12px; }
 
 /* A tool's checkbox: the browser's own, in the theme's colours (its focus ring is the window's :focus-visible) */
@@ -359,3 +355,30 @@ button.tool-name:hover:not(:disabled) { border-color: var(--color-border-control
 .account-state[data-tone=warn] { padding: 8px 12px; border-left: 3px solid var(--color-warning); border-radius: 4px; background: var(--color-surface-raised); }
 .account-actions { flex-wrap: wrap; justify-content: flex-start; }
 .tool-locked { display: grid; justify-items: start; gap: 8px; padding: 4px 16px 12px; color: var(--color-text-muted); border-bottom: 1px solid var(--color-border-subtle); }
+
+
+.editor-rail {
+  grid-area: rail; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 4px; background: var(--color-chrome); border-left: 1px solid var(--color-border-subtle);
+}
+.editor-icon { display: grid; place-items: center; flex: 0 1 36px; min-height: 26px; width: 36px; padding: 0; color: var(--color-text-muted); background: transparent; border: 1px solid transparent; border-radius: 7px; }
+.editor-icon:hover, .editor-icon[aria-pressed=true], .view-choice[data-view=original] { color: var(--color-text); background: var(--color-surface-raised); border-color: var(--color-accent); }
+.editor-tooltip { position: relative; }
+.editor-tooltip > span { position: absolute; z-index: 8; inset-inline-end: calc(100% + 7px); top: 50%; transform: translateY(-50%); width: max-content; visibility: hidden; pointer-events: none; padding: 4px 8px; border: 1px solid var(--color-border-control); border-radius: 5px; background: var(--color-surface-raised); color: var(--color-text); font-size: 12px; }
+.editor-tooltip:hover > span, .editor-tooltip:focus-visible > span { visibility: visible; }
+.view-choice.editor-tooltip { z-index: 3; }
+.raw-workspace-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; }
+.raw-workspace-actions .button { flex: 1 0 auto; }
+.raw-leave-dialog h2 { margin: 14px 16px 0; }
+.raw-session-action { display: flex; align-items: center; justify-content: space-between; }
+.raw-histogram { height: 54px; width: calc(100% - 28px); margin: 12px 14px 0; flex-shrink: 0; fill: var(--color-accent); background: var(--color-chrome); border: 1px solid var(--color-border-subtle); border-radius: 5px; }
+.tool-rail-hint { padding: 10px 0; color: var(--color-text-muted); }
+.heal-applied { margin: 4px 0 0; color: var(--color-text); font-size: 12px; }
+.engine-choice { margin-top: auto; padding: 10px 14px; border-top: 1px solid var(--color-border-subtle); }
+.engine-options { display: flex; border: 1px solid var(--color-border-control); border-radius: 6px; overflow: hidden; }
+.engine-option { display: grid; flex: 1; position: relative; text-align: center; padding: 7px 5px; }
+.engine-option input { position: absolute; opacity: 0; }
+.engine-option:has(input:checked) { background: var(--color-accent); color: var(--color-on-accent); }
+.engine-option:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: -2px; }
+.engine-option:has(input:disabled):not(:has(input:checked)) { color: var(--color-text-muted); }
+.engine-choice .engine-note { padding: 0; margin: 0; }

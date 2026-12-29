@@ -305,14 +305,31 @@ test("Heal reuses automatic results when its amount, another tool, or its on/off
   await openReady(w, id);
   const first = w.prep.state()!.tools.heal;
   assert.equal(first.state, "ready");
-  edit(w, id, (settings) => { settings.heal.amount = 60; settings.volume.on = true; });
+  edit(w, id, (settings) => { settings.heal.amount = 60; settings.volume.on = true; settings.dodgeBurn.on = true; });
   assert.equal(w.engine.of("prepare", "volume").length, 1);
+  assert.equal(w.engine.of("prepare", "dodgeBurn").length, 1);
+  edit(w, id, (settings) => { settings.dodgeBurn.amount = 40; });
+  assert.equal(w.prep.state()!.tools.heal.stamp, first.stamp);
   edit(w, id, (settings) => { settings.heal.on = false; });
   assert.equal(w.prep.state()!.tools.heal.state, "off");
   edit(w, id, (settings) => { settings.heal.on = true; });
   assert.equal(w.engine.of("prepare", "heal").length, 1);
   assert.deepEqual(w.prep.state()!.tools.heal.changes, first.changes);
   assert.equal(w.prep.state()!.tools.heal.state, "ready");
+}));
+
+test("reopening a photo reuses Heal until its source changes", setup(async (w) => {
+  const id = w.photo("reopen-heal.jpg", { heal: true });
+  await openReady(w, id);
+  await w.prep.open(null);
+  await w.prep.open(id);
+  assert.equal(w.engine.of("prepare", "heal").length, 1);
+  assert.equal(w.prep.state()!.tools.heal.state, "ready");
+  w.library.updatePhoto(id, { sha256: "e".repeat(64) });
+  w.prep.photoChanged(id);
+  await flush();
+  assert.equal(w.engine.of("prepare", "heal").length, 2);
+  assert.equal(w.prep.state()!.tools.heal.state, "preparing");
 }));
 
 test("draft RAW photos start no Retoucher work until a revision is applied", setup(async (w) => {

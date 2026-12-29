@@ -23,6 +23,7 @@ import { importReport, type ImportRecord } from "./import-report.ts";
 import { classify, Importer, listFolder, PHOTO_EXTENSIONS, refusalsFor, type Refusal } from "./importer.ts";
 import { changeNameArg, cloudToolsArg, exportStatusArg, idArg, invalidRequest, maskArg, maskNameArg, menuStateArg, nameArg, offsetArg, pathsArg, rawNeutralArgs, rawRecipeArg, retouchArg, saveBackArg, skinMaskArg, templateArg, toolArg, workersArg } from "./ipc-args.ts";
 import { Library, rawOf, takesTools, type ExportRow, type PhotoRow, type TemplateRow } from "./library.ts";
+import { sameRecipe } from "../shared/raw.ts";
 import { rawWorkspaceOf } from "./raw-workspace.ts";
 import { deliverArrivals, filesFromArgv, Lightroom } from "./lightroom.ts";
 import { openInPhotoshop, runProgram } from "./photoshop.ts";
@@ -143,7 +144,8 @@ function photoView(photo: PhotoRow, cacheDir: string, exported: Pick<ExportRow, 
     exportStatus: exported?.status ?? null, exportEngine: exported?.engine ?? null, paid,
     retouch: readRetouch(photo.settings.retouch).settings, cloudTools: readCloudTools(photo.settings.cloudTools), takesTools: takesTools(photo), skinMask: parseSkinMask(photo.settings.skinMask),
     raw,
-    ...(workspace ? { rawWorkspace: { editing: workspace.editing, hasApplied: workspace.applied !== null } } : {}),
+    ...(workspace ? { rawWorkspace: { editing: workspace.editing, hasApplied: workspace.applied !== null,
+      dirty: workspace.editing && !!workspace.applied && !!raw && !sameRecipe(workspace.applied.recipe, raw.recipe) } } : {}),
   };
 }
 

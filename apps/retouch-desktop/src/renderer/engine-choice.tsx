@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ENGINE_NAMES, type EngineId } from "../shared/catalogue.ts";
+import type { EngineId } from "../shared/catalogue.ts";
+import { PROCESSING_NAMES } from "./processing-names.ts";
 import type { AccountView, EngineFacts } from "../shared/contract.ts";
 import { settle, type Act } from "./app.tsx";
 import { cloudNote, startRefusal } from "./export-facts.ts";
@@ -56,21 +57,21 @@ export function EngineChoice({ sessionId, engine, facts, refresh, checking, onCh
     onChecking(false);
     if (!result.ok) refresh(); // the reason may be new, such as being offline now
   };
-  const option = (value: EngineId, note: string, disabled: boolean) => (
+  const option = (value: EngineId, disabled: boolean) => (
     <label className="engine-option">
       <input type="radio" name={id} value={value} checked={engine === value} disabled={disabled}
-        aria-label={ENGINE_NAMES[value]} aria-describedby={`${id}-${value}`} onChange={() => void choose(value)} />
-      <span className="template-text">
-        <span className="engine-name">{ENGINE_NAMES[value]}</span>
-        <span className="template-summary" id={`${id}-${value}`}>{note}</span>
-      </span>
+        aria-describedby={value === "retouch4me" ? `${id}-premium` : undefined} onChange={() => void choose(value)} />
+      <span>{PROCESSING_NAMES[value]}</span>
     </label>
   );
   return (
     <fieldset className="engine-choice">
       <legend className="field-label">Processing</legend>
-      {option("local", "On this computer", checking)}
-      {option("retouch4me", cloudNote(facts, checking), checking || refusal !== null)}
+      <div className="engine-options">
+        {option("local", checking)}
+        {option("retouch4me", checking || refusal !== null)}
+      </div>
+      <p className="engine-note" id={`${id}-premium`}>{cloudNote(facts, checking)}</p>
     </fieldset>
   );
 }

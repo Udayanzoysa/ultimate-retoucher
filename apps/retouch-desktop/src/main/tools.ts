@@ -151,6 +151,7 @@ const blank = (state: ToolState = "off"): ToolStatus => ({ state, message: null,
 export class ToolPrep {
   private readonly o: Required<ToolPrepOptions>;
   private cur: Open | null = null;
+  private readonly healPreviews = new Map<string, { source: string; screen: string; status: ToolStatus }>();
   private readonly work = new Set<Promise<unknown>>();
   /** The last stamp given: stamps rise across photos and openings, so a stamp is never given to two sets of changes. */
   private stamps = 0;
@@ -200,6 +201,10 @@ export class ToolPrep {
       parkedHeal: null,
     };
     this.cur = cur;
+    const remembered = this.healPreviews.get(cur.photoId);
+    if (remembered && !awaitingDevelopment(photo) && (remembered.screen !== cur.screen || remembered.source !== cur.source)) {
+      this.healPreviews.delete(cur.photoId);
+    }
     // Not sized yet: what will be asked shows as preparing (Fabric with no marks asks nothing).
     for (const kind of KINDS) this.start(cur, kind);
     this.o.onChange();
@@ -237,7 +242,14 @@ export class ToolPrep {
       if (this.cur !== cur || (error instanceof RetouchError && error.code === "cancelled")) return;
       this.o.log("Faces could not be counted:", error);
     }));
-    for (const kind of KINDS) if (this.need(cur, kind) === "ask") this.ask(cur, kind);
+    const cached = this.healPreviews.get(cur.photoId);
+    const { width, height } = cur.size;
+    if (cached?.source === cur.source && cached.screen === cur.screen &&
+        cached.status.changes.every((change) => change.width === width && change.height === height)) {
+      cur.parkedHeal = cached.status;
+    }
+    for (const kind of KINDS) if (this.need(cur, kind) === "ask") this.start(cur, kind);
+    if (cur.status.heal.state === "ready") this.o.onChange();
   }
 
   /**
@@ -378,6 +390,10 @@ export class ToolPrep {
 
   /** Fails the kind and clears its picture: for a picture that can't be read, or a screen copy that can't be. */
   private fail(cur: Open, kind: Kind): void {
+    if (kind === "heal") {
+      this.healPreviews.delete(cur.photoId);
+      cur.parkedHeal = null;
+    }
     this.release(cur, kind);
     this.setStatus(cur, kind, { state: "failed", message: FAILED, changes: [], facts: {} });
   }
@@ -568,6 +584,7 @@ export class ToolPrep {
     if (kind === "heal" && facts.spots === 0) message = NO_SPOTS;
     if (isEyeTool(kind) && facts.eyes?.length === 0) message = EYE_WORDS.noEyes;
     this.setStatus(cur, kind, { state: "ready", message, changes, facts });
+    if (kind === "heal") this.healPreviews.set(cur.photoId, { source: cur.source, screen: cur.screen, status: cur.status.heal });
   }
 
   /**
@@ -619,6 +636,7 @@ export class ToolPrep {
 
   /** Deletes a photo's change files and Skin Mask maps. Its analysis records stay. */
   private async dropChanges(id: string): Promise<void> {
+    this.healPreviews.delete(id);
     try {
       idArg(id); // the list is read from a setting: only real ids make a path
     } catch {

@@ -118,7 +118,7 @@ export function RawSection({ raw, pick, curveTarget, colorTarget, open, onToggle
   onToggle: () => void;
 }) {
   const id = useId();
-  const [groups, setGroups] = useState({ light: true, colour: true, curve: false, adjustments: false });
+  const [groups, setGroups] = useState({ light: true, colour: true, curve: true, adjustments: false });
   // Where a photo's Kelvin come from belongs to its file, not to one recipe, so it is kept while a new recipe has no
   // report yet: else the note under the list would go and come back, and move everything below it.
   const sources = useRef(new Map<string | null, WbSource>());

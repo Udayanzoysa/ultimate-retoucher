@@ -11,7 +11,7 @@ const KNOWN = { wb: { temp: 5122, tint: -3, source: "camera" }, asShot: { temp: 
 const drawn = (recipe: RawRecipe, over: Partial<RawSettings> = {}, pick = { on: false, can: true }) => {
   const settings: RawSettings = { ...NOTHING_REPORTED, recipe, recipeKey: "0123456789abcdef", camera: { make: "Canon", model: "Canon EOS R6" },
     profiles: [{ id: "neutral", name: "Neutral" }], state: "ready", message: null, ...over };
-  return section({ open: true, onToggle: none, pick: { ...pick, onToggle: none }, raw: { photoId: "p1", raw: settings, shown: settings, move: none, settle: none, change: none, flush: async () => ({ ok: true }) } });
+  return section({ open: true, onToggle: none, curveTarget: { on: false, can: false, onToggle: none }, pick: { ...pick, onToggle: none }, raw: { photoId: "p1", raw: settings, shown: settings, move: none, settle: none, change: none, flush: async () => ({ ok: true }) } });
 };
 const off = (html: string, part: string) => tagWith(html, part).includes("disabled");
 const box = (html: string, name: string) => tagWith(html, `aria-label="${name} value"`);
@@ -59,7 +59,7 @@ test("a version 1 photo: every control waits until the engine has reported its n
   const old: RawRecipe = { ...DEFAULT_RECIPE_V1, wb: { mode: "asShot", warmth: 20, tint: 0 }, exposure: 0.5 };
   const waiting = drawn(old, { state: "failed", message: "boom" });
   for (const name of LABELS) assert.ok(box(waiting, name).includes("disabled") && box(waiting, name).includes('value="—"'), name);
-  assert.equal(waiting.match(/<select[^>]*disabled/g)?.length, 2);
+  assert.equal(waiting.match(/<select[^>]*disabled/g)?.length, 3);
   assert.match(waiting, RESET_ALL_ON);
   assert.match(waiting, /<button(?![^>]*disabled)[^>]*>Try again<\/button>/);
   const known = drawn(old, { wb: { temp: 5900, tint: 4, source: "camera" }, asShot: KNOWN.asShot, upgradeExposure: 1.43 });

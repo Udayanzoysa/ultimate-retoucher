@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { CATALOGUE, reasonText, type CatalogueTool, type CatalogueToolId, type EngineId } from "../shared/catalogue.ts";
 import { isCloudTool, type CloudTools } from "../shared/cloud-tools.ts";
 import type { OpenTools, PhotoView, ToolStatus } from "../shared/contract.ts";
@@ -18,7 +18,7 @@ const FRAMINGS: readonly { value: Framing; label: string }[] = [
   { value: "full", label: "Full length" },
 ];
 
-/** The rows that open: Camera RAW's above the tools (a RAW photo only), the tools', and Skin Mask's below them. */
+/** An editor rail selection. */
 export type PanelRow = CatalogueToolId | "skinMask" | "raw";
 
 /** The apply buttons under the tools: the photos each would change, and what the last one did. */
@@ -31,7 +31,7 @@ export type ApplyControl = {
   onApply: (which: "all" | "selected") => void;
 };
 
-const CLOUD_NO_PREVIEW = "Retouch4me Cloud returns the finished photo. There is no preview on this computer.";
+const CLOUD_NO_PREVIEW = "Premium shows the result after processing.";
 const NO_FACE = "No face found in this photo.";
 const COULDNT = "Couldn’t prepare this tool.";
 const MASK_MISSING = "The Portrait Volume brush for this photo is missing.";
@@ -92,7 +92,7 @@ function UnavailableTool({ tool, on }: { tool: CatalogueTool; on: boolean }) {
  * change to keep, with the Undo key that merges quick changes of one control (null: a step of its own).
  */
 export function RetouchPanel({
-  photo, engine, processing, settings, cloud, tools, skin, locked, lockedLine, onAccount, mode, sizes, onMode, onSizes, onLive, onChange, onCloudLive, onCloudChange, onRetry, onFind, onExpanded, zoomToEyes, onZoomToEyes, apply, strokeFailed = false, maskMissing = false,
+  photo, engine, processing, settings, cloud, tools, skin, locked, lockedLine, onAccount, mode, sizes, onMode, onSizes, onLive, onChange, onCloudLive, onCloudChange, onRetry, onFind, expanded, onExpanded, zoomToEyes, onZoomToEyes, apply, strokeFailed = false, maskMissing = false,
 }: {
   photo: PhotoView;
   /** The session's engine, and the control that chooses it. */
@@ -123,8 +123,9 @@ export function RetouchPanel({
   onCloudChange: (values: ToolValues, key: string | null) => void;
   onRetry: (tool: ToolId) => void;
   onFind: ((photoId: string) => void) | null;
-  /** Hears which row is open (null: none, also once the panel is gone), for Show changes and Skin Mask. */
-  onExpanded?: (row: PanelRow | null) => void;
+  /** The tool selected in the editor rail, or no tool. */
+  expanded: PanelRow | null;
+  onExpanded: (row: PanelRow | null) => void;
   /** Whether Zoom to eyes works: `reason` is null when it does, else the words its button shows as a tooltip. */
   zoomToEyes: { reason: string | null };
   /** Zoom to eyes, under the Eye Vessels and Eye Brilliance sliders. */
@@ -136,7 +137,6 @@ export function RetouchPanel({
   /** The Volume mask the settings name could not be read: the Volume row says it is missing. */
   maskMissing?: boolean;
 }) {
-  const [expanded, setExpanded] = useState<PanelRow | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const id = useId();
   const usable = photo.status === "ready";
@@ -146,17 +146,6 @@ export function RetouchPanel({
   const wide = photo.width ?? 0, high = photo.height ?? 0;
   const spot = spotRange(wide, high), mark = markRange(wide, high);
 
-  // Heard before the window paints, so Skin Mask's row and its view on the photo come and go together.
-  useLayoutEffect(() => {
-    onExpanded?.(expanded);
-  }, [expanded]);
-  useLayoutEffect(() => () => onExpanded?.(null), []);
-
-  // Skin Mask works on this computer only: its row closes when the cloud is chosen.
-  useLayoutEffect(() => {
-    if (inCloud) setExpanded((row) => (row === "skinMask" ? null : row));
-  }, [inCloud]);
-
   // A hand mode is on only while its tool is expanded and on.
   const owner = mode === null ? null : MODE_TOOL[mode];
   useEffect(() => {
@@ -165,8 +154,7 @@ export function RetouchPanel({
 
   return (
     <aside className="info retouch-panel" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className="panel-title">Retouch</h2>
-      {processing}
+      <h2 id={`${id}-title`} className="panel-title">{expanded === "skinMask" ? "Skin Mask" : CATALOGUE.tools.find((tool) => tool.id === expanded)?.name ?? "Retouch"}</h2>
       {inCloud && <p className="engine-note">{CLOUD_NO_PREVIEW}</p>}
       {locked && (
         <div className="tool-locked" role="status">
@@ -175,10 +163,11 @@ export function RetouchPanel({
         </div>
       )}
       <fieldset className="tool-list" disabled={!usable || locked}>
-        {CATALOGUE.tools.map((entry) => {
+        {expanded === null && <p className="tool-rail-hint">Choose a tool to open its settings.</p>}
+        {CATALOGUE.tools.filter((entry) => entry.id === expanded).map((entry) => {
           if (inCloud) {
             return <CloudTool key={entry.id} id={entry.id} values={{ retouch: settings, cloud }} open={expanded === entry.id} controlsId={`${id}-${entry.id}`}
-              onOpen={(open) => setExpanded(open ? entry.id : null)} onLive={onCloudLive} onChange={onCloudChange} />;
+              onOpen={(open) => onExpanded(open ? entry.id : null)} onLive={onCloudLive} onChange={onCloudChange} />;
           }
           if (isCloudTool(entry.id)) return <UnavailableTool key={entry.id} tool={entry} on={cloud[entry.id].on} />;
           const { id: tool, name } = entry;
@@ -191,11 +180,15 @@ export function RetouchPanel({
           const noSpots = tool === "heal" && status?.state === "ready" && status.facts.spots === 0;
           // No face: the faces count says so (Heal is "ready" then, for Heal by hand).
           const noFace = tool === "heal" && status?.facts.faces === 0;
+          const healApplied = tool === "heal" && settings.heal.on && settings.heal.amount > 0 && (
+            (status?.state === "ready" && ((status.facts.spots ?? 0) > 0 || (!noFace && settings.heal.evenTone > 0))) ||
+            (tools?.hand.state === "ready" && tools.hand.changes.length > 0)
+          );
           const toggle = () => {
             const on = !values.on;
             onChange(withValue(settings, tool, "on", on), null);
             // A tool that is switched on shows its controls.
-            if (on) setExpanded(tool);
+            if (on) onExpanded(tool);
             // Fabric switched on with nothing marked asks for marks at once; a tool switched off ends its hand mode.
             if (on && tool === "fabric" && settings.fabric.marks.length === 0) onMode("fabric");
             else if (!on && owner === tool) onMode(null);
@@ -211,13 +204,14 @@ export function RetouchPanel({
               <div className="tool-head">
                 <input type="checkbox" className="tool-check" aria-label={name} checked={values.on} disabled={none} onChange={toggle} />
                 <button type="button" className="tool-name" aria-expanded={open} aria-controls={controls}
-                  onClick={() => setExpanded(open ? null : tool)}>
+                  onClick={() => onExpanded(open ? null : tool)}>
                   <ChevronIcon /><span>{name}</span>
                 </button>
                 <span className="tool-amount" title={sliders[0]!.label}>{values.amount}</span>
                 <button type="button" className="button button-quiet button-small button-icon tool-reset" aria-label={`Reset ${name}`}
                   title="Reset" disabled={none || atDefaults(settings, tool)} onClick={reset}><ResetIcon /></button>
               </div>
+              {healApplied && <p className="heal-applied" role="status">✓ Applied</p>}
               <StateLine status={status} onRetry={() => onRetry(tool)} />
               {open && (
                 <div id={controls} className="tool-controls">
@@ -310,7 +304,7 @@ export function RetouchPanel({
             </div>
           );
         })}
-        {!inCloud && <SkinMaskSection skin={skin} open={expanded === "skinMask"} onToggle={() => setExpanded(expanded === "skinMask" ? null : "skinMask")} />}
+        {!inCloud && expanded === "skinMask" && <SkinMaskSection skin={skin} open={expanded === "skinMask"} onToggle={() => onExpanded(expanded === "skinMask" ? null : "skinMask")} />}
       </fieldset>
       <div className="apply-tools" role="group" aria-label="Apply to other photos">
         <button type="button" className="button button-small" disabled={cannotApply(apply.all)} title={apply.all.refusal ?? undefined}
@@ -335,6 +329,7 @@ export function RetouchPanel({
           </div>
         )}
       </section>
+      {processing}
     </aside>
   );
 }

@@ -1,4 +1,5 @@
-import { ENGINE_NAMES, type EngineId } from "../shared/catalogue.ts";
+import type { EngineId } from "../shared/catalogue.ts";
+import { PROCESSING_NAMES } from "./processing-names.ts";
 import type { BatchSummary, ExportsView, QueueItem, QueueStatus } from "../shared/contract.ts";
 
 /** Count words, in the order they are shown. */
@@ -22,7 +23,7 @@ export function queueCounts(batches: Counted[]): string {
 
 /** "Web sRGB 2048 px · Ultimate Retoucher · 6 photos · 5 done · 1 failed" */
 export function batchLine(batch: BatchSummary): string {
-  return [batch.name, ENGINE_NAMES[batch.engine], photosOf(batch.total), queueCounts([batch])].filter(Boolean).join(" · ");
+  return [batch.name, PROCESSING_NAMES[batch.engine], photosOf(batch.total), queueCounts([batch])].filter(Boolean).join(" · ");
 }
 
 const STATE_WORDS: Record<QueueStatus, string> = {
@@ -34,7 +35,7 @@ export const stateWord = (status: QueueStatus, engine: EngineId): string =>
   status === "working" && engine === "retouch4me" ? "In cloud" : STATE_WORDS[status];
 
 /** A control that runs rows again, with the engine they run on: it is always the one they were queued for. */
-export const retryLabel = (what: "Retry" | "Retry failed", engine: EngineId): string => `${what} with ${ENGINE_NAMES[engine]}`;
+export const retryLabel = (what: "Retry" | "Retry failed", engine: EngineId): string => `${what} with ${PROCESSING_NAMES[engine]}`;
 
 /**
  * Resume starts what is left in the whole app, which may be for both engines. Of the photos that it will send to
@@ -43,7 +44,7 @@ export const retryLabel = (what: "Retry" | "Retry failed", engine: EngineId): st
 export function resumeLabel(engines: EngineId[], { photos, credits }: ExportsView["toCloud"]): string {
   if (engines.length === 0) return "Resume";
   const sent = photos === 0 ? "" : ` (${photosOf(photos)}, up to ${count(credits)} ${credits === 1 ? "credit" : "credits"})`;
-  return `Resume with ${engines.map((id) => `${ENGINE_NAMES[id]}${id === "retouch4me" ? sent : ""}`).join(" and ")}`;
+  return `Resume with ${engines.map((id) => `${PROCESSING_NAMES[id]}${id === "retouch4me" ? sent : ""}`).join(" and ")}`;
 }
 
 /** How many rows wait or run. */

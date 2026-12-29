@@ -76,8 +76,8 @@ test("a URXM template names its compression and says that only Ultimate Retouche
 test("the engine is the first fact, before the tools and the credits", () => {
   const facts = exportFacts(base, start([photo()]));
   assert.deepEqual(facts.slice(0, 4).map((f) => f.label), ["Processing", "Tools", "Credits", "Folder"]);
-  assert.equal(facts[0]!.value, "Ultimate Retoucher, on this computer");
-  assert.equal(exportFacts(base, start([photo()], { engine: "retouch4me" }))[0]!.value, "Retouch4me Cloud, sent after you start");
+  assert.equal(facts[0]!.value, "Standard, on this computer");
+  assert.equal(exportFacts(base, start([photo()], { engine: "retouch4me" }))[0]!.value, "Premium, sent after you start");
 });
 
 test("the tools line groups the photos by the tools that will run", () => {
@@ -91,14 +91,14 @@ test("the tools that will not run are named with the reason", () => {
   const still = photo({ ...HEAL, fabric: { ...FABRIC.fabric, creases: 0, colour: 0, marks: [[0.5, 0.5, 0.01]] } });
   assert.deepEqual(tools([still]), ["Heal on 1 photo", "Fabric skipped on 1 photo: it is set to 0"]);
   assert.deepEqual(tools(many(3, photo(HEAL, { cloudTools: MATTIFIER }))),
-    ["Heal on 3 photos", "Mattifier is not available with Ultimate Retoucher processing yet (ticked on 3 photos)"]);
+    ["Heal on 3 photos", "Mattifier is not available with Standard processing yet (ticked on 3 photos)"]);
   assert.deepEqual(tools(many(3, photo({ ...HEAL, ...FABRIC }, { cloudTools: MATTIFIER })), "retouch4me"), ["Heal, Mattifier, Fabric on 3 photos"]);
 });
 
 test("an amount above the engine's limit is named in the tools line", () => {
   const strong = photo({ heal: { ...HEAL.heal, amount: 150 } });
   assert.deepEqual(tools([strong, strong, photo(HEAL)], "retouch4me"),
-    ["Heal on 3 photos", "Heal at 100, the most Retouch4me Cloud takes (set higher on 2 photos)"]);
+    ["Heal on 3 photos", "Heal at 100, the most Premium takes (set higher on 2 photos)"]);
   assert.deepEqual(tools([strong]), ["Heal on 1 photo"]);
   // Eye Brilliance's cloud amount is one of its own: below our engine's it is not lowered.
   const eyes = photo({ eyeBrilliance: { on: true, amount: 90 } }, { cloudTools: { ...defaultCloudTools(), eyeBrillianceAmount: 40 } });
@@ -141,7 +141,7 @@ test("the price that goes with the start is the one the credits line shows", () 
 });
 
 test("the box says what a file from the cloud does not have", () => {
-  assert.equal(resultNote("retouch4me"), "Retouch4me Cloud results are 8-bit sRGB and carry no camera data.");
+  assert.equal(resultNote("retouch4me"), "Premium results are 8-bit sRGB and carry no camera data.");
   assert.equal(resultNote("local"), null);
 });
 
@@ -150,8 +150,8 @@ test("a cloud export that is not allowed says why; our engine never waits for th
   assert.equal(startRefusal("local", null), null);
   assert.equal(startRefusal("local", off), null);
   assert.equal(startRefusal("retouch4me", PRICED), null);
-  assert.equal(startRefusal("retouch4me", off), "Retouch4me Cloud is part of Pro.");
-  assert.equal(startRefusal("retouch4me", null), "Checking Retouch4me Cloud…");
+  assert.equal(startRefusal("retouch4me", off), "Premium is part of Pro.");
+  assert.equal(startRefusal("retouch4me", null), "Checking Premium…");
 });
 
 test("the cloud cannot be chosen or started while the server sends no price", () => {
@@ -161,12 +161,12 @@ test("the cloud cannot be chosen or started while the server sends no price", ()
   assert.equal(startRefusal("local", unpriced), null);
   // Why the account may not use it comes first.
   assert.equal(startRefusal("retouch4me", { ...unpriced, cloud: { allowed: false, reason: "Retouch4me Cloud is part of Pro.", simulated: false } }),
-    "Retouch4me Cloud is part of Pro.");
+    "Premium is part of Pro.");
 });
 
 test("while a choice of the cloud is checked the panel says so and no export can start", () => {
-  assert.equal(cloudNote(PRICED, true), "Checking Retouch4me Cloud…");
-  assert.equal(cloudNote(PRICED, false), "Sent after you start an export");
-  assert.equal(cloudNote({ ...PRICED, cloud: { allowed: false, reason: "Retouch4me Cloud is part of Pro.", simulated: false } }, false), "Retouch4me Cloud is part of Pro.");
+  assert.equal(cloudNote(PRICED, true), "Checking Premium…");
+  assert.equal(cloudNote(PRICED, false), "Uploaded when you start export.");
+  assert.equal(cloudNote({ ...PRICED, cloud: { allowed: false, reason: "Retouch4me Cloud is part of Pro.", simulated: false } }, false), "Premium is part of Pro.");
   assert.deepEqual([canOpenExport(3, false), canOpenExport(3, true), canOpenExport(0, false)], [true, false, false]);
 });

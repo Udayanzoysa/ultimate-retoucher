@@ -6,7 +6,6 @@ import { ExportQueue } from "./export-queue.tsx";
 import { AccountPanel, AccountStatus } from "./account-panel.tsx";
 import { ImportPanel } from "./import-panel.tsx";
 import { useMenu } from "./menu-commands.ts";
-import { fileTypeNames, PHOTO_EXTENSIONS } from "../shared/file-types.ts";
 
 const { retouch } = window;
 
@@ -133,9 +132,6 @@ export function SessionsScreen({ state, act, children }: { state: AppState; act:
               <button type="button" className="button" onClick={() => void act(retouch.openPhotos())}>Choose files</button>
               <button type="button" className="button button-primary" onClick={() => void act(retouch.openFolder())}>Choose folder</button>
             </div>
-            <ul className="type-chips" aria-label="File types">
-              {fileTypeNames(PHOTO_EXTENSIONS).map((name) => <li key={name} className="tag">{name}</li>)}
-            </ul>
           </section>
           {sessions.length > 0 && (
             <>

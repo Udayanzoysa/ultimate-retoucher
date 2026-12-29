@@ -1,4 +1,5 @@
-import { CATALOGUE, ENGINE_NAMES, toolEntry, type CatalogueToolId, type EngineId, type ReasonCode } from "../shared/catalogue.ts";
+import { CATALOGUE, toolEntry, type CatalogueToolId, type EngineId, type ReasonCode } from "../shared/catalogue.ts";
+import { PROCESSING_NAMES } from "./processing-names.ts";
 import { NO_PRICE, type AccountView, type EngineFacts, type PhotoView, type TemplateBody } from "../shared/contract.ts";
 import { resolveSelection, storedValues, toolsSummary } from "../shared/selection.ts";
 import { COMPRESSION_NAMES, SPACE_NAMES } from "../shared/template-words.ts";
@@ -52,9 +53,9 @@ function toolLines({ engine, photos }: ExportStart): string[] {
   return [
     ...[...groups].sort((a, b) => b[1] - a[1]).map(([tools, n]) => `${tools} ${onPhotos(n)}`),
     ...(none > 0 ? [`No tools ${onPhotos(none)}`] : []),
-    ...[...lowered].map(([id, n]) => `${nameOf(id)} at ${mostOf(id)}, the most ${ENGINE_NAMES[engine]} takes (set higher ${onPhotos(n)})`),
+    ...[...lowered].map(([id, n]) => `${nameOf(id)} at ${mostOf(id)}, the most ${PROCESSING_NAMES[engine]} takes (set higher ${onPhotos(n)})`),
     ...[...skipped.values()].map(({ id, reason, photos: n }) => `${nameOf(id)} skipped ${onPhotos(n)}: ${SKIPPED[reason] ?? CATALOGUE.reasons[reason]}`),
-    ...[...unavailable].map(([id, n]) => `${nameOf(id)} is not available with ${ENGINE_NAMES[engine]} processing yet (ticked ${onPhotos(n)})`),
+    ...[...unavailable].map(([id, n]) => `${nameOf(id)} is not available with ${PROCESSING_NAMES[engine]} processing yet (ticked ${onPhotos(n)})`),
   ];
 }
 
@@ -64,7 +65,7 @@ export const shownPrice = (engine: EngineId, facts: EngineFacts | null): number 
 
 /** What the file from this engine does not have, or null. */
 export const resultNote = (engine: EngineId): string | null =>
-  engine === "local" ? null : "Retouch4me Cloud results are 8-bit sRGB and carry no camera data.";
+  engine === "local" ? null : "Premium results are 8-bit sRGB and carry no camera data.";
 
 /** What the export will cost, and what the customer has: offline that is only the credits kept on this computer. */
 function creditsLine({ engine, photos, facts, online, account }: ExportStart): string {
@@ -91,14 +92,16 @@ function creditsLine({ engine, photos, facts, online, account }: ExportStart): s
 /** Why the export can't start on this engine, or null. The main process checks again when it starts. */
 export function startRefusal(engine: EngineId, facts: EngineFacts | null): string | null {
   if (engine === "local") return null;
-  if (!facts) return "Checking Retouch4me Cloud…";
-  if (!facts.cloud.allowed) return facts.cloud.reason;
+  if (!facts) return "Checking Premium…";
+  if (!facts.cloud.allowed) return (facts.cloud.reason ?? "Premium is unavailable.")
+    .replace("Connect to the internet to use Retouch4me Cloud.", "Premium requires internet.")
+    .replaceAll("Retouch4me Cloud", "Premium");
   return shownPrice(engine, facts) === null ? NO_PRICE : null;
 }
 
 /** The line under Retouch4me Cloud in the panel. `checking`: the choice of it is with the server now. */
 export const cloudNote = (facts: EngineFacts | null, checking: boolean): string =>
-  startRefusal("retouch4me", checking ? null : facts) ?? "Sent after you start an export";
+  startRefusal("retouch4me", checking ? null : facts) ?? "Uploaded when you start export.";
 
 /** Whether Export can be opened: not while a choice of the engine is being checked. */
 export const canOpenExport = (photos: number, checking: boolean): boolean => photos > 0 && !checking;
@@ -115,7 +118,7 @@ export function exportFacts(body: TemplateBody, start: ExportStart): Fact[] {
   const sizeText = size.mode === "full" ? "Full size"
     : size.mode === "long-edge" ? `${size.pixels} px long edge` : `${size.megapixels} megapixels`;
   return [
-    { label: "Processing", value: `${ENGINE_NAMES[start.engine]}, ${PLACES[start.engine]}` },
+    { label: "Processing", value: `${PROCESSING_NAMES[start.engine]}, ${PLACES[start.engine]}` },
     { label: "Tools", value: toolLines(start).join("\n") },
     { label: "Credits", value: creditsLine(start) },
     { label: "Folder", value: body.folder.mode === "beside" ? "Beside each original" : body.folder.path },

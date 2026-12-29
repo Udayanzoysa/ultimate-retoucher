@@ -54,7 +54,7 @@ export function PhotoDetails({ photo, onFind }: { photo: PhotoView; onFind: ((ph
 }
 
 /** The right-hand panel on the grid: what the photo is, or why it can't be used. Find… is offered when `onFind` is given. */
-export function PhotoInfo({ photo, selected, onFind }: { photo: PhotoView | null; selected: number; onFind: ((photoId: string) => void) | null }) {
+export function PhotoInfo({ photo, selected, onFind, onRaw }: { photo: PhotoView | null; selected: number; onFind: ((photoId: string) => void) | null; onRaw?: () => void }) {
   const many = selected > 1 ? <p className="muted">{`${selected} photos selected`}</p> : null;
   if (!photo) {
     return (
@@ -66,6 +66,7 @@ export function PhotoInfo({ photo, selected, onFind }: { photo: PhotoView | null
   return (
     <aside className="info" aria-label="Photo info">
       <PhotoDetails photo={photo} onFind={onFind} />
+      {onRaw && <button type="button" className="button raw-session-action" onClick={onRaw}>Camera RAW <span aria-hidden="true">›</span></button>}
       {many}
     </aside>
   );
