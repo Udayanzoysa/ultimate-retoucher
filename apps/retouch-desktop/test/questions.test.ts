@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyQuestion, leaveGuard, quitQuestion, saveBackQuestion, signOutQuestion, type Question } from "../src/main/questions.ts";
+import { applyQuestion, leaveGuard, premiumQuestion, quitQuestion, saveBackQuestion, signOutQuestion, type Question } from "../src/main/questions.ts";
 import { reasonText } from "../src/shared/catalogue.ts";
 
 test("Save back asks before it replaces Lightroom’s copies", () => {
@@ -156,4 +156,12 @@ test("a question that can't be shown keeps the app open and is logged", async ()
   assert.equal(logs.length, 1);
   guard(event(), () => assert.fail("not left")); // and it can ask again
   assert.equal(asks, 2);
+});
+
+test("Premium confirmation shows the quoted credit cost and uses the app's Premium name", () => {
+  assert.equal(premiumQuestion(1, false).detail, "1 Premium credit will be deducted for processing this photo. Your photo will be uploaded for processing.");
+  assert.match(premiumQuestion(2, false).detail!, /^2 Premium credits will be deducted/);
+  assert.match(premiumQuestion(0, false).detail!, /^This photo requires 0 Premium credits/);
+  assert.equal(premiumQuestion(2, true).detail, "Test quote: 2 Premium credits. Processing is simulated in this preview.");
+  assert.equal(premiumQuestion(2, false).defaultId, 1);
 });

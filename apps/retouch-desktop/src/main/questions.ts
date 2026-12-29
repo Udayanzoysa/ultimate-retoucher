@@ -42,6 +42,26 @@ export function saveBackQuestion(count: number, leftOut: LeftOutCount[]): Questi
   };
 }
 
+/** Confirms the quoted cost and upload before submitting a Premium preview. */
+export function premiumQuestion(unitCredits: number, simulated: boolean): Question {
+  const cost = counted(unitCredits, "Premium credit");
+  const deduction = unitCredits === 0
+    ? "This photo requires 0 Premium credits."
+    : `${cost} will be deducted for processing this photo.`;
+  return {
+    type: "question",
+    title: "Process Premium",
+    message: "Process this photo with Premium?",
+    detail: simulated
+      ? `Test quote: ${cost}. Processing is simulated in this preview.`
+      : deduction + " Your photo will be uploaded for processing.",
+    buttons: ["Process Premium", "Cancel"],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  };
+}
+
 /** Before the open photo's tools are applied to other photos: Undo does not take that back. */
 export function applyQuestion(count: number): Question {
   return {

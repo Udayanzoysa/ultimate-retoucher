@@ -37,7 +37,7 @@ import { machineId } from "./licence/machine-id.ts";
 import { secretBoxFrom } from "./licence/secret-box.ts";
 import { ServerClient } from "./licence/server.ts";
 import { signIn } from "./licence/sign-in.ts";
-import { leaveGuard, saveBackQuestion, signOutQuestion, type Question } from "./questions.ts";
+import { leaveGuard, premiumQuestion, saveBackQuestion, signOutQuestion, type Question } from "./questions.ts";
 import { describeTemplate, READY_MADE } from "./templates.ts";
 import { readCloudTools, turnsCloudToolOn } from "../shared/cloud-tools.ts";
 import { newerSettingsLog, readRetouch, turnsToolOn } from "../shared/retouch.ts";
@@ -763,12 +763,7 @@ async function open(): Promise<void> {
       const quote = await client.quote(selectionRequest(selectionOf(photo, "retouch4me")), 1);
       if (!quote.enough) throw new RetouchError("insufficient_credits", "You do not have enough credits for this Premium result.");
       const facts = await capabilities.get();
-      const cost = quote.unitCredits === 1 ? "1 credit" : quote.unitCredits + " credits";
-      if (!(await agrees({
-        type: "question", title: "Process Premium", message: "Send this photo to Retouch4me for processing?",
-        detail: facts.cloud.simulated ? "This server simulates Premium processing." : "This uses " + cost + ". The result will appear in the editor.",
-        buttons: ["Process Premium", "Cancel"], defaultId: 1, cancelId: 1, noLink: true,
-      }))) return false;
+      if (!(await agrees(premiumQuestion(quote.unitCredits, facts.cloud.simulated)))) return false;
       const current = library.photo(id);
       if (!current || premiumTemplateId(current) !== templateId || licence.accountId !== accountId ||
           library.sessionEngine(current.sessionId) !== "retouch4me") return false;
