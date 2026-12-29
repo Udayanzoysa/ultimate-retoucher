@@ -1,0 +1,79 @@
+/*
+ * Shared colour, type, spacing and corner tokens for all three apps.
+ * This is the only file that defines them. Each value is written once.
+ * Light is the default; the page root carries data-theme="light|dark".
+ */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --color-page: #F6F6FA;
+  --color-chrome: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #F2F2F7;
+  --color-border-subtle: #D8D8E2;
+  --color-accent: #484D9D;
+  --color-on-accent: #FFFFFF;
+  --color-text: #20202A;
+  --color-text-muted: #555568;
+  --color-border-control: #727383;
+  --color-focus: #484D9D;
+  --color-photo-matte: #333333;
+  --color-success: #176348;
+  --color-warning: #805110;
+  --color-danger: #A13246;
+  --color-info: #40488C;
+  --color-on-danger: #FFFFFF;
+  --color-overlay: rgb(0 0 0 / 0.55);
+  --shadow-pop: 0 8px 24px rgb(32 32 42 / 0.16);
+
+  --font-ui: Inter, system-ui, "Segoe UI", sans-serif;
+  --font-display: var(--font-ui);
+
+  --text-meta: 0.75rem;
+  --text-ui: 0.875rem;
+  --text-body: 1rem;
+  --text-section: 1.25rem;
+  --text-title: 1.75rem;
+
+  --leading-meta: 1rem;
+  --leading-ui: 1.25rem;
+  --leading-body: 1.5rem;
+  --leading-section: 1.75rem;
+  --leading-title: 2.25rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-page: #161618;
+  --color-chrome: #1B1A1D;
+  --color-surface: #212025;
+  --color-surface-raised: #2A292E;
+  --color-border-subtle: #444452;
+  --color-accent: #9EB1FF;
+  --color-on-accent: #161618;
+  --color-text: #F3F2F8;
+  --color-text-muted: #AEABB9;
+  --color-border-control: #747486;
+  --color-focus: #9EB1FF;
+  --color-photo-matte: #333333;
+  --color-success: #84DDB4;
+  --color-warning: #FFD492;
+  --color-danger: #FFA8B2;
+  --color-info: #BDC8FF;
+  --color-on-danger: #161618;
+  --color-overlay: rgb(0 0 0 / 0.55);
+  --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.4);
+}

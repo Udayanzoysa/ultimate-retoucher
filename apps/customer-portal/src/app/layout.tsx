@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { ThemeStarter } from "../components/theme-starter";
 import { publicOrigin } from "./public-origin";
+import "../../../../packages/studio-theme/tokens.css";
+import "../../../../packages/studio-theme/fonts.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,5 +13,10 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>;
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head><script src="/theme-init.js" data-key="ur-appearance:customer" /></head>
+      <body><ThemeStarter />{children}</body>
+    </html>
+  );
 }

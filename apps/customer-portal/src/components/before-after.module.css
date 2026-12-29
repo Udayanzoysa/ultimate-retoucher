@@ -1,0 +1,222 @@
+.figure {
+  margin: 0 auto;
+  width: min(100%, 500px);
+  padding: 12px;
+  border-radius: var(--radius-card);
+  border: 1px solid #444452;
+  background: #212025;
+  color: #F3F2F8;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--color-photo-matte);
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.stage:focus-within {
+  outline: 2px solid #9EB1FF;
+  outline-offset: 2px;
+}
+
+.stageSingle {
+  cursor: pointer;
+}
+
+.stageSplit {
+  cursor: ew-resize;
+}
+
+.img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--photo-pos, center 30%);
+  transition: transform 0.24s ease;
+  pointer-events: none;
+}
+
+.zoomed .img {
+  transform: scale(2.05);
+  transform-origin: center 32%;
+}
+
+.originalLayer {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0);
+}
+
+.divider {
+  position: absolute;
+  inset-block: 0;
+  left: var(--split, 50%);
+  width: 2px;
+  background: #9EB1FF;
+  transform: translateX(-1px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: #1B1A1D;
+  color: #9EB1FF;
+  border: 1.5px solid #9EB1FF;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+.range {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0.001;
+  cursor: ew-resize;
+  z-index: 3;
+  touch-action: pan-y;
+}
+
+.range::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+}
+
+.badge {
+  position: absolute;
+  top: 12px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(22 22 24 / 0.86);
+  color: #F3F2F8;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  font-family: ui-monospace, "Cascadia Mono", "Segoe UI Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.badgeLeft {
+  left: 12px;
+}
+
+.badgeRight {
+  right: 12px;
+}
+
+.figcaption {
+  display: grid;
+  gap: 10px;
+  padding: 12px 4px 2px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.modeGroup {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: #1B1A1D;
+  border: 1px solid #444452;
+}
+
+.ctrlBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #AEABB9;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ctrlBtn:hover {
+  color: #F3F2F8;
+}
+
+.ctrlBtn[aria-pressed="true"] {
+  background: #9EB1FF;
+  color: #161618;
+}
+
+.secondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid #444452;
+  background: #2A292E;
+  color: #F3F2F8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondaryBtn:hover {
+  border-color: #9EB1FF;
+}
+
+.secondaryBtn[aria-pressed="true"] {
+  background: #9EB1FF;
+  color: #161618;
+  border-color: #9EB1FF;
+}
+
+.status {
+  margin-left: auto;
+  font-family: ui-monospace, "Cascadia Mono", "Segoe UI Mono", monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: #BDC8FF;
+}
+
+.caption {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #AEABB9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .img {
+    transition: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .status {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}
