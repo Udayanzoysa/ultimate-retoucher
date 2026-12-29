@@ -19,10 +19,12 @@ export const EXPORT_PAGE = 200;
 /** Why nothing can go to Retouch4me Cloud while the server says no price: the customer must see what a photo costs. */
 export const NO_PRICE = "The price is not available right now.";
 export interface SessionSummary { id: string; name: string; kind: "folder" | "lightroom"; photoCount: number }
+export type PremiumPreview = { status: ExportStatus; message: string | null; url: string | null };
 export interface PhotoView { id: string; name: string; folder: string; status: PhotoStatus; message: string | null;
   format: string | null; width: number | null; height: number | null; bits: 8 | 16 | null; profile: string | null;
   thumbUrl: string | null; screenUrl: string | null; fromLightroom: boolean;
   cropUrl?: string;
+  premiumPreview?: PremiumPreview;
   exportStatus: ExportStatus | null; exportEngine: EngineId | null; // of its newest export, Save backs not counted
   paid: boolean; // exported with tools before: again on our engine costs no credit
   retouch: RetouchSettings; cloudTools: CloudTools; skinMask: SkinMaskSettings;
@@ -109,6 +111,7 @@ export interface RetouchBridge {
   setSessionEngine(sessionId: string, engine: EngineId): Promise<Result<void>>;       // checked again with the server for the cloud
   engineFacts(): Promise<Result<EngineFacts>>;                                         // asks the server at most every ten minutes
   /** On the session’s engine, refused when that is not the one shown. `expectedUnitCredits`: the price of one photo that was shown, null when none was. */
+  processPremium(photoId: string): Promise<Result<boolean>>;
   exportPhotos(photoIds: string[], templateId: string, expectedEngine: EngineId, expectedUnitCredits: number | null): Promise<Result<void>>;
   saveBack(photoIds: string[]): Promise<Result<void>>;
   retryExport(id: string): Promise<Result<void>>; cancelExport(id: string): Promise<Result<void>>; showExport(id: string): Promise<Result<void>>;

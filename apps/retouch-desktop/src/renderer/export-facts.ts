@@ -101,7 +101,7 @@ export function startRefusal(engine: EngineId, facts: EngineFacts | null): strin
 
 /** The line under Retouch4me Cloud in the panel. `checking`: the choice of it is with the server now. */
 export const cloudNote = (facts: EngineFacts | null, checking: boolean): string =>
-  startRefusal("retouch4me", checking ? null : facts) ?? "Uploaded when you start export.";
+  startRefusal("retouch4me", checking ? null : facts) ?? "Premium sends the photo to Retouch4me when you confirm processing.";
 
 /** Whether Export can be opened: not while a choice of the engine is being checked. */
 export const canOpenExport = (photos: number, checking: boolean): boolean => photos > 0 && !checking;

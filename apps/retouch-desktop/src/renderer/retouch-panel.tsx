@@ -31,7 +31,6 @@ export type ApplyControl = {
   onApply: (which: "all" | "selected") => void;
 };
 
-const CLOUD_NO_PREVIEW = "Premium shows the result after processing.";
 const NO_FACE = "No face found in this photo.";
 const COULDNT = "Couldn’t prepare this tool.";
 const MASK_MISSING = "The Portrait Volume brush for this photo is missing.";
@@ -155,7 +154,6 @@ export function RetouchPanel({
   return (
     <aside className="info retouch-panel" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="panel-title">{expanded === "skinMask" ? "Skin Mask" : CATALOGUE.tools.find((tool) => tool.id === expanded)?.name ?? "Retouch"}</h2>
-      {inCloud && <p className="engine-note">{CLOUD_NO_PREVIEW}</p>}
       {locked && (
         <div className="tool-locked" role="status">
           <p>{lockedLine}</p>

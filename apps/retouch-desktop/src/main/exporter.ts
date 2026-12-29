@@ -89,7 +89,7 @@ function frozenRawOf(photo: PhotoRow): FrozenRaw | null {
 }
 
 /** What will run on this engine for the photo as it is now. Settings that are broken or newer count as no tools. */
-function selectionOf(photo: PhotoRow, engine: EngineId): Resolved {
+export function selectionOf(photo: PhotoRow, engine: EngineId): Resolved {
   return resolveSelection(readRetouch(photo.settings.retouch).settings, readCloudTools(photo.settings.cloudTools), engine);
 }
 

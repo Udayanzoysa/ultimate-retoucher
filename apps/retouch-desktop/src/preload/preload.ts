@@ -30,6 +30,7 @@ const bridge: RetouchBridge = {
   relinkPhoto: call("relinkPhoto"),
   setSessionEngine: call("setSessionEngine"),
   engineFacts: call("engineFacts"),
+  processPremium: call("processPremium"),
   exportPhotos: call("exportPhotos"),
   saveBack: call("saveBack"),
   retryExport: call("retryExport"),

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { hasRawCrop } from "../shared/raw-stage-c.ts";
-import { readFile, rm, stat } from "node:fs/promises";
+import { mkdir, readFile, rm, stat } from "node:fs/promises";
 import { availableParallelism, hostname, totalmem } from "node:os";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, safeStorage, session, shell, type IpcMainInvokeEvent } from "electron";
@@ -18,11 +18,13 @@ import { RetouchError, toResult } from "./errors.ts";
 import { folderGone } from "./export-folder.ts";
 import { ExportStart } from "./export-start.ts";
 import { exportState, rowsPage } from "./export-view.ts";
-import { Exporter } from "./exporter.ts";
+import { Exporter, selectionOf } from "./exporter.ts";
 import { importReport, type ImportRecord } from "./import-report.ts";
 import { classify, Importer, listFolder, PHOTO_EXTENSIONS, refusalsFor, type Refusal } from "./importer.ts";
 import { changeNameArg, cloudToolsArg, exportStatusArg, idArg, invalidRequest, maskArg, maskNameArg, menuStateArg, nameArg, offsetArg, pathsArg, rawNeutralArgs, rawRecipeArg, retouchArg, saveBackArg, skinMaskArg, templateArg, toolArg, workersArg } from "./ipc-args.ts";
 import { Library, rawOf, takesTools, type ExportRow, type PhotoRow, type TemplateRow } from "./library.ts";
+import { PREMIUM_TEMPLATE_PREFIX, premiumPreviewFolder, premiumPreviewOf, premiumResultFile, premiumTemplate, premiumTemplateId } from "./premium-preview.ts";
+import { selectionRequest } from "../shared/selection.ts";
 import { sameRecipe } from "../shared/raw.ts";
 import { rawWorkspaceOf } from "./raw-workspace.ts";
 import { deliverArrivals, filesFromArgv, Lightroom } from "./lightroom.ts";
@@ -156,10 +158,16 @@ const templateNames = (library: Library) =>
   new Map([...READY_MADE, ...library.templates()].map((template) => [template.id, template.name]));
 
 /** The whole state the window shows, read from the library. */
-function buildState(library: Library, exporter: Exporter, live: Live, tools: OpenTools | null, cacheDir: string, licence: Licence): AppState {
+function buildState(library: Library, exporter: Exporter, live: Live, tools: OpenTools | null, cacheDir: string, licence: Licence, viewedPhotoId: string | null): AppState {
   const current = live.currentId ? library.session(live.currentId) : null;
   const exported = current ? library.latestExports(current.id) : null;
-  const photos = current ? library.photos(current.id).map((photo) => photoView(photo, cacheDir, exported?.get(photo.id) ?? null, photo.sha256 !== null && licence.paid(photo.sha256))) : [];
+  const photos = current ? library.photos(current.id).map((photo) => {
+    const view = photoView(photo, cacheDir, exported?.get(photo.id) ?? null, photo.sha256 !== null && licence.paid(photo.sha256));
+    if (photo.id === viewedPhotoId && library.sessionEngine(current.id) === "retouch4me") {
+      view.premiumPreview = premiumPreviewOf(library, photo, licence.accountId, cacheDir);
+    }
+    return view;
+  }) : [];
   return {
     version: app.getVersion(),
     // As the window shows it: also a choice that could not be saved.
@@ -195,12 +203,20 @@ function mediaFile(pathname: string, library: Library, cacheDir: string): string
   return photo && join(cacheDir, photo.id, MEDIA_FILES[kind]!);
 }
 
-async function serve(request: Request, library: Library, cacheDir: string): Promise<Response> {
+async function serve(request: Request, library: Library, cacheDir: string, accountId: string | null): Promise<Response> {
   const notFound = () => new Response(null, { status: 404 });
   const url = new URL(request.url);
   try {
     if (url.host === "media") {
-      const file = mediaFile(url.pathname, library, cacheDir);
+      let file: string | null;
+      if (url.pathname.startsWith("/premium/")) {
+        const row = library.export(idArg(url.pathname.slice("/premium/".length)));
+        if (!accountId || row?.remote?.account !== accountId || row.engine !== "retouch4me" ||
+            !row.templateId?.startsWith(PREMIUM_TEMPLATE_PREFIX) || !library.photo(row.photoId)) return notFound();
+        file = premiumResultFile(row, cacheDir);
+      } else {
+        file = mediaFile(url.pathname, library, cacheDir);
+      }
       if (!file) return notFound();
       return new Response(new Uint8Array(await readFile(file)), {
         headers: {
@@ -281,7 +297,7 @@ async function open(): Promise<void> {
   nativeTheme.themeSource = savedAppearance(library);
 
   const live: Live = { engine: "starting", engineMessage: null, notice: null, currentId: null, lastImport: null };
-  const state = () => buildState(library, exporter, live, toolPrep.state(), cacheDir, licence);
+  const state = () => buildState(library, exporter, live, toolPrep.state(), cacheDir, licence, viewedPhotoId);
   const pusher = new StatePusher({
     busy: () => exporter.busy,
     send: () => {
@@ -564,7 +580,7 @@ async function open(): Promise<void> {
   refreshMenu();
 
   // The window
-  protocol.handle("retouch", (request) => serve(request, library, cacheDir));
+  protocol.handle("retouch", (request) => serve(request, library, cacheDir, licence.accountId));
   const main = new BrowserWindow({
     width: 1280, height: 820, minWidth: 900, minHeight: 600, show: false, backgroundColor: pageColour(), title: app.getName(), autoHideMenuBar: false,
     webPreferences: { preload: join(__dirname, "preload.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false },
@@ -726,6 +742,46 @@ async function open(): Promise<void> {
   handle("setSessionEngine", async (sessionId, engine) => {
     await engineChoice.choose(sessionId, engine);
     changed();
+  });
+  const premiumRequests = new Set<string>();
+  handle("processPremium", async (photoId) => {
+    const id = idArg(photoId);
+    if (premiumRequests.has(id)) return false;
+    const photo = library.photo(id);
+    const accountId = licence.accountId;
+    const templateId = photo && premiumTemplateId(photo);
+    if (!photo || !templateId || library.sessionEngine(photo.sessionId) !== "retouch4me") {
+      throw new RetouchError("premium_selection", "Turn on at least one Premium tool for this photo.");
+    }
+    premiumRequests.add(id);
+    try {
+      await engineChoice.requireAllowed("retouch4me");
+      if (!accountId || licence.accountId !== accountId) return false;
+      const existing = premiumPreviewOf(library, photo, accountId, cacheDir);
+      if (existing?.status === "waiting" || existing?.status === "working" || existing?.status === "done") return false;
+      const client = cloudClient.forAccount(accountId);
+      const quote = await client.quote(selectionRequest(selectionOf(photo, "retouch4me")), 1);
+      if (!quote.enough) throw new RetouchError("insufficient_credits", "You do not have enough credits for this Premium result.");
+      const facts = await capabilities.get();
+      const cost = quote.unitCredits === 1 ? "1 credit" : quote.unitCredits + " credits";
+      if (!(await agrees({
+        type: "question", title: "Process Premium", message: "Send this photo to Retouch4me for processing?",
+        detail: facts.cloud.simulated ? "This server simulates Premium processing." : "This uses " + cost + ". The result will appear in the editor.",
+        buttons: ["Process Premium", "Cancel"], defaultId: 1, cancelId: 1, noLink: true,
+      }))) return false;
+      const current = library.photo(id);
+      if (!current || premiumTemplateId(current) !== templateId || licence.accountId !== accountId ||
+          library.sessionEngine(current.sessionId) !== "retouch4me") return false;
+      const folder = premiumPreviewFolder(cacheDir, id);
+      await mkdir(folder, { recursive: true });
+      const latest = library.photo(id);
+      if (!latest || premiumTemplateId(latest) !== templateId || licence.accountId !== accountId ||
+          library.sessionEngine(latest.sessionId) !== "retouch4me") return false;
+      exporter.exportPhotos([id], premiumTemplate(templateId, folder), "retouch4me", quote.unitCredits);
+      return true;
+    } finally {
+      premiumRequests.delete(id);
+    }
   });
   handle("engineFacts", () => capabilities.get());
   // Save back writes over Lightroom's own copies, so it asks first (R35). Its refusals come before the question.

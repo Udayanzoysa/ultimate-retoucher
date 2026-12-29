@@ -747,3 +747,20 @@ test("the badge of a photo comes from its newest export, never from a save back"
     ]));
   });
 });
+
+test("a Premium preview is scoped to its account and does not count as a photo export", () => {
+  withLibrary((library) => {
+    const session = library.addSession("Premium", "folder");
+    const photo = library.addPhoto(session.id, "C:/p/portrait.jpg", "portrait.jpg");
+    const templateId = "premium-preview-test";
+    const [owner, other] = library.addExports("premium-batch", ["owner", "other"].map((account) => ({
+      photoId: photo.id, kind: "export", templateId, template: body, retouch: null, raw: null,
+      engine: "retouch4me", remote: { account },
+    })));
+    assert.equal(library.latestPremiumPreview(photo.id, templateId, "owner")?.id, owner!.id);
+    assert.equal(library.latestPremiumPreview(photo.id, templateId, "other")?.id, other!.id);
+    assert.equal(library.latestPremiumPreview(photo.id, templateId, "unknown"), null);
+    assert.equal(library.latestPremiumPreview(photo.id, "another-selection", "owner"), null);
+    assert.equal(library.latestExports(session.id).has(photo.id), false);
+  });
+});

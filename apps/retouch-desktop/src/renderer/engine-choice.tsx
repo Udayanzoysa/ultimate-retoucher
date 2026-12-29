@@ -38,7 +38,7 @@ export function useEngineFacts(account: AccountView): { facts: EngineFacts | nul
 }
 
 /** Processing: the session's engine. The cloud can be chosen only when the server allows it; else its reason shows. */
-export function EngineChoice({ sessionId, engine, facts, refresh, checking, onChecking, act }: {
+export function EngineChoice({ sessionId, engine, facts, refresh, checking, onChecking, act, onPremium }: {
   sessionId: string;
   engine: EngineId;
   facts: EngineFacts | null;
@@ -47,6 +47,7 @@ export function EngineChoice({ sessionId, engine, facts, refresh, checking, onCh
   checking: boolean;
   onChecking: (checking: boolean) => void;
   act: Act;
+  onPremium?: () => void;
 }) {
   const id = useId();
   const refusal = startRefusal("retouch4me", facts);
@@ -55,6 +56,7 @@ export function EngineChoice({ sessionId, engine, facts, refresh, checking, onCh
     if (next !== "local") onChecking(true); // our own engine needs no answer from the server
     const result = await act(retouch.setSessionEngine(sessionId, next));
     onChecking(false);
+    if (result.ok && next === "retouch4me") onPremium?.();
     if (!result.ok) refresh(); // the reason may be new, such as being offline now
   };
   const option = (value: EngineId, disabled: boolean) => (

@@ -1,4 +1,5 @@
 import { EXPORT_PAGE, type ExportsView, type ExportStatus, type QueueItem } from "../shared/contract.ts";
+import { PREMIUM_TEMPLATE_PREFIX } from "./premium-preview.ts";
 import type { Exporter } from "./exporter.ts";
 import type { ExportKind, ExportRow, Library } from "./library.ts";
 
@@ -8,7 +9,7 @@ import type { ExportKind, ExportRow, Library } from "./library.ts";
 export type TemplateNames = ReadonlyMap<string, string>;
 
 const batchName = (kind: ExportKind, templateId: string | null, names: TemplateNames): string =>
-  kind === "save-back" ? "Save back to Lightroom" : (templateId !== null && names.get(templateId)) || "Export";
+  kind === "save-back" ? "Save back to Lightroom" : templateId?.startsWith(PREMIUM_TEMPLATE_PREFIX) ? "Premium preview" : (templateId !== null && names.get(templateId)) || "Export";
 
 const queueItem = (row: ExportRow, photoName: string, names: TemplateNames): QueueItem => ({
   id: row.id, place: row.place, batchId: row.batchId, batchName: batchName(row.kind, row.templateId, names), photoId: row.photoId, photoName,

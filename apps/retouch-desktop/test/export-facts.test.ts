@@ -166,7 +166,7 @@ test("the cloud cannot be chosen or started while the server sends no price", ()
 
 test("while a choice of the cloud is checked the panel says so and no export can start", () => {
   assert.equal(cloudNote(PRICED, true), "Checking Premium…");
-  assert.equal(cloudNote(PRICED, false), "Uploaded when you start export.");
+  assert.equal(cloudNote(PRICED, false), "Premium sends the photo to Retouch4me when you confirm processing.");
   assert.equal(cloudNote({ ...PRICED, cloud: { allowed: false, reason: "Retouch4me Cloud is part of Pro.", simulated: false } }, false), "Premium is part of Pro.");
   assert.deepEqual([canOpenExport(3, false), canOpenExport(3, true), canOpenExport(0, false)], [true, false, false]);
 });

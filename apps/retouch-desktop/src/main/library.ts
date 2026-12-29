@@ -812,9 +812,18 @@ export class Library {
   latestExports(sessionId: string): Map<string, Pick<ExportRow, "status" | "engine">> {
     return new Map(this.all(
       `SELECT e.photo_id, e.status, e.engine, MAX(e.rowid) FROM export e JOIN photo p ON p.id = e.photo_id
-        WHERE p.session_id = ? AND e.kind = 'export' GROUP BY e.photo_id`,
+        WHERE p.session_id = ? AND e.kind = 'export' AND COALESCE(e.template_id, '') NOT GLOB 'premium-preview-*' GROUP BY e.photo_id`,
       sessionId,
     ).map((r) => [r.photo_id as string, { status: r.status as ExportStatus, engine: r.engine as EngineId }]));
+  }
+
+  latestPremiumPreview(photoId: string, templateId: string, accountId: string): ExportRow | null {
+    const row = this.one(
+      `SELECT rowid AS place, * FROM export WHERE photo_id = ? AND template_id = ? AND engine = 'retouch4me'
+        AND json_extract(remote, '$.account') = ? ORDER BY rowid DESC LIMIT 1`,
+      photoId, templateId, accountId,
+    );
+    return row ? exportRow(row) : null;
   }
 
   /** The retouch settings of every export row of this photo (queued, working, done or failed), as stored. */

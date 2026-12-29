@@ -1,3 +1,4 @@
+import { resolveSelection } from "../shared/selection.ts";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import type { AppState, PhotoView } from "../shared/contract.ts";
 import type { RetouchSettings } from "../shared/retouch.ts";
@@ -153,7 +154,22 @@ export function SessionView({ state, session, act, children }: { state: AppState
   const openValues = open && (live?.photoId === open.id ? live.values : kept(open));
   const openSettings = openValues && openValues.retouch;
   const openTools = open && !editingRaw && ownEngine && state.tools?.photoId === open.id ? state.tools : null;
-  const canCompare = open !== null && !editingRaw && open.status === "ready" && ownEngine;
+  const premium = ownEngine ? undefined : open?.premiumPreview;
+  const premiumUrl = premium?.url ?? null;
+  const [premiumStarting, setPremiumStarting] = useState(false);
+  const premiumWorking = premiumStarting || premium?.status === "working" || premium?.status === "waiting";
+  const premiumTools = !!(open && resolveSelection(open.retouch, open.cloudTools, "retouch4me").tools.length);
+  const processPremium = async () => {
+    if (!open || !premiumTools || editingRaw || premiumWorking || pending.current.has(open.id)) return;
+    setPremiumStarting(true);
+    try {
+      setChosenView({ photoId: open.id, original: false });
+      await act(retouch.processPremium(open.id));
+    } finally {
+      setPremiumStarting(false);
+    }
+  };
+  const canCompare = open !== null && !editingRaw && open.status === "ready" && (ownEngine || premiumUrl !== null);
   // While Skin Mask is open its view takes the place of Result, Original and Show changes, which keep their choices for
   // when it closes. Opening it ends the hand mode, as opening another tool does: the hand tool's row closes (RetouchPanel).
   const skinOpen = open !== null && !editingRaw && ownEngine && openRow === "skinMask";
@@ -711,7 +727,7 @@ export function SessionView({ state, session, act, children }: { state: AppState
                       aria-label={viewButton.action} disabled={compare.on} onMouseDown={keepFocus}
                       onClick={() => setChosenView({ photoId: open.id, original: !view.original })}><EditorIcon name="eye" /><span aria-hidden="true">{viewButton.action}</span></button>
                   )}
-                  <ShowChangesToggle on={canCompare && showChanges} disabled={!canCompare || compare.on} onToggle={() => setShowChanges((on) => !on)} />
+                  {ownEngine && <ShowChangesToggle on={canCompare && showChanges} disabled={!canCompare || compare.on} onToggle={() => setShowChanges((on) => !on)} />}
                 </>
               ))}
               {/* Compare opens only from the Retouch panel's Zoom to eyes; here it is left. */}
@@ -735,10 +751,10 @@ export function SessionView({ state, session, act, children }: { state: AppState
             onPick={pick} onOpen={(id) => openPhoto(id, true)} onClear={() => setSelection(NOTHING)} />
         )}
         {open && openSettings && (
-          <OpenPhoto photo={open} onFind={find} scale={scale} onBox={setBoxIfNew} onStep={zoomBy} onToggle={zoomToggle}
-            rawPreview={editingRaw} rawScreenUrl={editingRaw ? rawScreenUrl : undefined} rawFilter={rawFilter || undefined} tools={openTools} settings={editingRaw ? DEFAULT_RETOUCH : openSettings} before={showBefore} act={act} strokes={strokes}
+          <OpenPhoto photo={premiumUrl && !showBefore && !editingRaw ? { ...open, screenUrl: premiumUrl } : open} onFind={find} scale={scale} onBox={setBoxIfNew} onStep={zoomBy} onToggle={zoomToggle}
+            rawPreview={editingRaw || !ownEngine} rawScreenUrl={editingRaw ? rawScreenUrl : undefined} rawFilter={rawFilter || undefined} tools={openTools} settings={editingRaw ? DEFAULT_RETOUCH : openSettings} before={showBefore} act={act} strokes={strokes}
             pan={held} onPan={setHeld} compare={!editingRaw && compare.on}
-            showChanges={canCompare && !compare.on ? showModeOf(showChanges, expandedTool, handMode) : null}
+            showChanges={ownEngine && canCompare && !compare.on ? showModeOf(showChanges, expandedTool, handMode) : null}
             hand={handMode !== null && canCompare && !skinOpen && !compare.on ? { mode: handMode, sizes: handSizes } : null}
             skin={skinOpen ? { answer: skin.answer, view: viewOf(skin.settings, skin.look) } : null}
             pick={rawBusy || rawFilter ? null : curveOn ? { line: "Drag up or down on the photo to adjust that tone.", onCurve: adjustPhotoCurve }
@@ -772,8 +788,17 @@ export function SessionView({ state, session, act, children }: { state: AppState
             </details>
           </aside>
         ) : open && openValues && openSettings ? (
-          <RetouchPanel photo={open} engine={engine} processing={<EngineChoice sessionId={session.id} engine={engine} facts={facts} refresh={refresh}
-            checking={checkingEngine} onChecking={setCheckingEngine} act={act} />}
+          <RetouchPanel photo={open} engine={engine} processing={<>
+            <EngineChoice sessionId={session.id} engine={engine} facts={facts} refresh={refresh}
+            checking={checkingEngine} onChecking={setCheckingEngine} act={act} onPremium={() => void processPremium()} />
+            {!ownEngine && <div className="premium-process">
+              <button type="button" className="button button-primary" onClick={() => void processPremium()}
+                disabled={!premiumTools || premiumWorking || !!premiumUrl || open.status !== "ready" || pending.current.has(open.id)}>
+                {premiumUrl ? "Premium result ready" : premiumWorking ? "Processing Premium…" : "Process Premium"}
+              </button>
+              <p className="engine-note" role="status">{!premiumTools ? "Turn on a tool to process this photo." : premium?.message ?? (premiumUrl ? "Use the eye icon to compare with the original." : "")}</p>
+            </div>}
+          </>}
             settings={openSettings} cloud={openValues.cloud} tools={openTools} locked={toolsLocked(state.account.state)} lockedLine={lockedWords(state.account.state)} onAccount={() => setAccountOpen(true)} skin={skin} onFind={find}
             mode={handMode} sizes={handSizes} onMode={setHandMode} onSizes={setHandSizes}
             expanded={openRow} onExpanded={selectTool}

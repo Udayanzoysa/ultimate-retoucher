@@ -423,3 +423,7 @@ button.tool-name:hover:not(:disabled) { border-color: var(--color-border-control
 .engine-option:has(input:focus-visible) { outline: 2px solid var(--color-text); outline-offset: -2px; }
 .engine-option:has(input:disabled):not(:has(input:checked)) { color: var(--color-text-muted); }
 .engine-choice .engine-note { padding: 0; margin: 0; }
+
+.premium-process { display: grid; gap: 4px; padding: 0 14px 12px; }
+.premium-process .engine-note { padding: 0; }
+.premium-process .engine-note:empty { display: none; }
