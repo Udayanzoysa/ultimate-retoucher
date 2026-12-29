@@ -39,7 +39,7 @@ export default function HomePage() {
         <article>
           <Sparkles size={23} aria-hidden="true" />
           <h2>Retouch portraits</h2>
-          <p>Edit skin tone and blemishes with Ultimate Retoucher. Your photo goes to Retouch4me Cloud only if you choose it and confirm.</p>
+          <p>Edit skin tone and blemishes with Standard processing on our servers. Your photo goes to a third-party processor only if you choose Premium and confirm.</p>
         </article>
         <article>
           <Download size={23} aria-hidden="true" />

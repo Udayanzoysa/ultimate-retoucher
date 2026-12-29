@@ -3,7 +3,10 @@ import { test } from "node:test";
 import { ApiError } from "@founders/api-client";
 import type { CloudParams } from "../api.ts";
 import { pro } from "./fixtures/capabilities.ts";
-import { billingNote, creditsLine, priceNote, quoteTitle, engineLine, jobCreditsLine, oldCloudTools, photosLine, shownEngine, skippedLine, startProblem, toolsLine } from "./selection-words.ts";
+import {
+  billingNote, creditsLine, priceNote, quoteCostLine, quoteTitle, engineLine, jobCreditsLine, jobMode, oldCloudTools, photosLine, shownEngine, skippedLine,
+  startProblem, toolsLine,
+} from "./selection-words.ts";
 
 const quote = { totalCredits: 2, simulated: false, enough: true, balance: 10 };
 
@@ -32,15 +35,14 @@ test("a tool set to 0 is explained with the server’s sentence", () => {
 });
 
 test("the engine line names where the photo goes", () => {
-  assert.equal(engineLine("local"), "Processed by Ultimate Retoucher on our servers.");
-  assert.equal(engineLine("retouch4me"), "Sent to Retouch4me Cloud after you confirm.");
+  assert.equal(engineLine("local"), "Standard is processed on our servers.");
+  assert.equal(engineLine("retouch4me"), "Premium sends your photo to a third-party processor (Retouch4me Cloud) after you confirm.");
 });
 
 test("a simulated vendor is named as simulated, and only the vendor", () => {
-  assert.equal(shownEngine("retouch4me", true), "Retouch4me Cloud (simulated)");
-  assert.equal(shownEngine("retouch4me", false), "Retouch4me Cloud");
-  assert.equal(shownEngine("local", true), "Ultimate Retoucher");
-  assert.equal(engineLine("retouch4me", true), "Sent to Retouch4me Cloud (simulated) after you confirm.");
+  assert.equal(shownEngine("retouch4me", true), "Premium (simulated)");
+  assert.equal(shownEngine("retouch4me", false), "Premium");
+  assert.equal(shownEngine("local", true), "Standard");
 });
 
 test("a batch quote says how many photos it is for, the price of one and the balance", () => {
@@ -90,11 +92,24 @@ test("a changed quote asks for another review", () => {
 
 test("a refused start shows the server's reason", () => {
   assert.deepEqual(startProblem(new ApiError(403, "pro_required", "Retouch4me Cloud is part of Pro.")),
-    { text: "Retouch4me Cloud is part of Pro.", close: true });
+    { text: "Premium is part of Pro.", close: true });
 });
 
 test("a start that got no answer can be sent again from the same dialog", () => {
   assert.deepEqual(startProblem(new ApiError(0, "network_error", "Could not connect.")), { text: "Could not connect.", close: false });
   assert.deepEqual(startProblem(new ApiError(502, "request_failed", "Try later.")), { text: "Try later.", close: false });
   assert.deepEqual(startProblem(new Error("x")), { text: "The edit couldn’t be started. Try again.", close: false });
+});
+
+test("the confirmation shows the credits the server quoted and the balance they come from", () => {
+  assert.equal(quoteCostLine({ totalCredits: 1, simulated: false, balance: 12 }), "Cost: 1 credit · Your balance: 12 credits");
+  assert.equal(quoteCostLine({ totalCredits: 0, simulated: false, balance: 1 }), "Cost: No charge · Your balance: 1 credit");
+  assert.equal(quoteCostLine({ totalCredits: 2, simulated: true, balance: 5 }), "Cost: 2 credits · Simulated billing · Your balance: 5 credits");
+});
+
+test("a job says the mode it really ran with, whatever is chosen for the next edit", () => {
+  assert.equal(jobMode({ engine: "retouch4me", processingProvider: "retouch4me", isSimulated: false }), "Premium");
+  assert.equal(jobMode({ processingProvider: "retouch4me", isSimulated: true }), "Premium (simulated)", "an older job has no engine field");
+  assert.equal(jobMode({ engine: "local", processingProvider: "local", isSimulated: false }), "Standard");
+  assert.equal(jobMode({ isSimulated: false }), "Standard");
 });

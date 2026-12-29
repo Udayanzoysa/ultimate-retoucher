@@ -2,21 +2,31 @@ import { ApiError } from "@founders/api-client";
 import { creditCount } from "../../../components/balance-words.ts";
 import { processingLabel, type CloudToolSpec, type EditingJob } from "../api.ts";
 import { displayError } from "../display-error.ts";
-import { type Capabilities, type EngineId } from "../engine/capabilities.ts";
+import { modeWords, premiumDisclosure, type Capabilities, type EngineId } from "../engine/capabilities.ts";
 import { costWords } from "../panel/sections.ts";
 import type { SelectionMode } from "./draft.ts";
 import type { Quote } from "./selection-api.ts";
 
 const numbers = new Intl.NumberFormat("en-LK");
 
-/** An engine's name as the view bar says it: the vendor is marked when it is simulated. */
+/** A processing mode as customers read it (Standard or Premium); Premium is marked when it is simulated. */
 export function shownEngine(engine: EngineId, simulated: boolean): string {
   return processingLabel({ processingProvider: engine, isSimulated: engine === "retouch4me" && simulated });
 }
 
-export function engineLine(engine: EngineId, simulated = false): string {
-  const name = shownEngine(engine, simulated);
-  return engine === "retouch4me" ? `Sent to ${name} after you confirm.` : `Processed by ${name} on our servers.`;
+/** Where a mode's photos go. Premium's line is the disclosure, with the processor's name. */
+export function engineLine(engine: EngineId): string {
+  return engine === "retouch4me" ? premiumDisclosure : "Standard is processed on our servers.";
+}
+
+/** The mode a job really ran with, whatever is chosen for the next edit. */
+export function jobMode(job: Pick<EditingJob, "engine" | "processingProvider" | "isSimulated">): string {
+  return processingLabel({ processingProvider: job.engine ?? job.processingProvider ?? "local", isSimulated: job.isSimulated });
+}
+
+/** The quoted price and the balance it is taken from, as the server sent them. */
+export function quoteCostLine(quote: Pick<Quote, "totalCredits" | "simulated" | "balance">): string {
+  return `Cost: ${creditWords(quote.totalCredits, quote.simulated)} · Your balance: ${creditCount(quote.balance)}`;
 }
 
 export function photosWords(count: number): string {
@@ -51,12 +61,12 @@ const reasons: Record<string, string> = {
   no_face_found: "no face found",
   no_blemishes_found: "nothing to heal found",
   nothing_found: "nothing to change found",
-  not_on_engine: "not available with Ultimate Retoucher processing yet",
+  not_on_engine: "not available with Standard yet",
 };
 
 /** A reason is a code. A sentence is shown as it is; a code this page does not know has no words. */
 function reasonWords(reason: string): string | null {
-  const words = reasons[reason] ?? (reason.includes(" ") ? reason : null);
+  const words = reasons[reason] ?? (reason.includes(" ") ? modeWords(reason) : null);
   // It goes in brackets after the tool’s name, so without its full stop.
   return words?.replace(/\.$/, "") ?? null;
 }

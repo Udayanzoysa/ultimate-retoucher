@@ -62,17 +62,17 @@ test("a tool the server has since taken away is not sent", () => {
 test("fabric is not offered on our engine in this section", () => {
   const fabric = pro.tools.find((tool) => tool.id === "fabric")!;
   assert.deepEqual(toolOffer(fabric, "local"), {
-    available: false, reason: "Fabric with Ultimate Retoucher needs the clothes marked. Use the Fabric tool below.",
+    available: false, reason: "Fabric with Standard needs the clothes marked. Use the Fabric tool below.",
   });
   assert.deepEqual(toolOffer(fabric, "retouch4me"), { available: true, reason: null });
   assert.deepEqual(toolOffer(pro.tools.find((tool) => tool.id === "mattifier")!, "local"),
-    { available: false, reason: "Not available with Ultimate Retoucher processing yet." });
+    { available: false, reason: "Not available with Standard processing yet." });
 });
 
 test("fabric in a batch says why it is not part of it", () => {
   const fabric = pro.tools.find((tool) => tool.id === "fabric")!;
   assert.deepEqual(toolOffer(fabric, "local", "batch"), {
-    available: false, reason: "Fabric with Ultimate Retoucher needs the clothes marked on each photo, so it is not part of a batch.",
+    available: false, reason: "Fabric with Standard needs the clothes marked on each photo, so it is not part of a batch.",
   });
   assert.deepEqual(toolOffer(fabric, "retouch4me", "batch"), { available: true, reason: null });
 });
@@ -112,7 +112,7 @@ test("a Free account that opens a cloud job can review and start the tools our e
   // The button is live: the engine shown as chosen is one this account may use.
   const { provider } = engineChoice({ providers: ["local", "retouch4me"], chosen: draft.engine, rawPhoto: false, cloud: cloudGate(free, false) });
   assert.equal(provider, draft.engine);
-  assert.equal(engineLine(draft.engine), "Processed by Ultimate Retoucher on our servers.");
+  assert.equal(engineLine(draft.engine), "Standard is processed on our servers.");
 });
 
 test("only a selection job of this version has a draft", () => {

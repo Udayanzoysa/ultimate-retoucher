@@ -67,9 +67,19 @@
 .stageArea { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .viewBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 40px; padding: 4px 10px; background: var(--color-chrome); border-bottom: 1px solid var(--color-border-subtle); }
 .viewLabel { min-width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
-.viewJob { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--color-text-muted); font-size: 12px; }
+.viewJob { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto; color: var(--color-text-muted); font-size: 12px; }
 .viewTools { display: flex; align-items: center; gap: 6px; }
 .viewTools:empty { display: none; }
+.viewSwitch { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.viewChoices { display: inline-flex; padding: 2px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-control); background: var(--color-surface-raised); }
+.viewChoices button { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; min-height: 26px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--color-text-muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+.viewChoices button:hover { color: var(--color-text); }
+.viewChoices button[aria-pressed="true"] { background: var(--color-surface); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-border-control); }
+.viewChoices button[aria-label] { padding: 0 6px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.disclosure { margin: 0; padding: 6px 8px; border-left: 2px solid var(--color-accent); border-radius: 0 6px 6px 0; background: var(--color-surface-raised); font-size: 12px; line-height: 1.45; }
+.confirmation p.disclosure { margin: 9px 0; color: var(--color-text); font-size: .83rem; }
+.confirmation p.quoteCost { color: var(--color-text); font-weight: 600; }
 .versionsHeading > span { display: inline-flex; align-items: center; gap: 6px; }
 .canvas {
   display: grid;
@@ -162,9 +172,6 @@
 .sideBySide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .sideBySide img, .singlePhoto img { display: block; max-width: 100%; max-height: 60vh; object-fit: contain; }
 .sideBySide img { width: 100%; height: 100%; }
-.compareModes { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; justify-content: center; }
-.compareModes button { display: inline-flex; gap: 5px; align-items: center; background: var(--color-surface-raised); color: var(--color-text); border: 1px solid var(--color-border-control); border-radius: 999px; padding: 5px 8px; font-size: .64rem; cursor: pointer; }
-.compareModes button[aria-pressed="true"] { background: var(--tint); border-color: var(--color-accent); color: var(--color-text); }
 .previewError { width: 100%; color: var(--color-danger); font-size: .72rem; padding: 6px 8px; background: var(--color-surface); border-radius: 6px; }
 .badge { display: inline-flex; gap: 5px; align-items: center; line-height: 1.1; padding: 4px 7px; border-radius: 999px; font-size: .67rem; white-space: nowrap; font-weight: 700; background: var(--color-surface-raised); color: var(--color-text-muted); }
 .badge[data-status="completed"] { color: var(--color-success); }
@@ -187,7 +194,8 @@
   .stageArea[data-sticky="true"] :is(.sliderStage, .singlePhoto img, .sideBySide img) { max-height: calc(46vh - 100px); }
   /* Keyboard focus in the panel stops below the pinned stage. */
   .workspaceGrid:has(.stageArea[data-sticky="true"]) aside :is(button, a, input, select, summary, textarea) { scroll-margin-top: calc(46vh + 8px); }
-  .versionItems { flex-wrap: wrap; overflow-x: visible; }
+  /* One row that scrolls sideways, so a long history does not push the tools down. */
+  .versionItems { scrollbar-width: thin; }
   .drop { min-height: 228px; }
   .notification { bottom: 12px; right: 12px; }
 }

@@ -1,5 +1,5 @@
 import { retouchSelectionCode, type EditingJob } from "../api.ts";
-import type { Capabilities, EngineId, ToolInfo } from "../engine/capabilities.ts";
+import { reasonText, type Capabilities, type EngineId, type ToolInfo } from "../engine/capabilities.ts";
 
 /** The checked tools for one photo on one engine, as the server takes them. */
 export type Selection = { v: 1; engine: EngineId; tools: { id: string; [key: string]: number | string }[] };
@@ -13,9 +13,9 @@ export type SelectionMode = "photo" | "batch";
 /** Whether a tool can be ticked for this engine, and the words under it when not. */
 export function toolOffer(tool: ToolInfo, engine: EngineId, mode: SelectionMode = "photo"): { available: boolean; reason: string | null } {
   const { available, reason, needsMarks } = tool.engines[engine];
-  if (!available) return { available, reason: reason?.message ?? null };
+  if (!available) return { available, reason: reasonText(reason) };
   if (needsMarks) {
-    const needs = `${tool.name} with Ultimate Retoucher needs the clothes marked`;
+    const needs = `${tool.name} with Standard needs the clothes marked`;
     return {
       available: false,
       reason: mode === "batch" ? `${needs} on each photo, so it is not part of a batch.` : `${needs}. Use the ${tool.name} tool below.`,

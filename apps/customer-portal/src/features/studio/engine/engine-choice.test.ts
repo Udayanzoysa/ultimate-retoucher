@@ -3,9 +3,9 @@ import test from "node:test";
 import { engineChoice, offersRealRun } from "./engine-choice.ts";
 
 const open = { allowed: true, reason: null };
-const free = { allowed: false, reason: "Retouch4me Cloud is part of Pro." };
+const free = { allowed: false, reason: "Premium is part of Pro." };
 const both = ["local", "retouch4me"] as const;
-const rawWords = "Retouch4me Cloud takes JPEG and PNG photos, not Camera RAW.";
+const rawWords = "Premium takes JPEG and PNG photos, not Camera RAW.";
 
 test("no choice means our engine", () => {
   assert.deepEqual(engineChoice({ providers: [...both], chosen: null, rawPhoto: false, cloud: open }),
@@ -23,7 +23,7 @@ test("the cloud is used only when chosen and allowed", () => {
 
 test("a free account's choice of the cloud stays on our engine and gives the reason", () => {
   assert.deepEqual(engineChoice({ providers: [...both], chosen: "retouch4me", rawPhoto: false, cloud: free }),
-    { provider: "local", cloudOffered: true, cloudAllowed: false, cloudReason: "Retouch4me Cloud is part of Pro." });
+    { provider: "local", cloudOffered: true, cloudAllowed: false, cloudReason: "Premium is part of Pro." });
 });
 
 test("a tool with no path on our engine starts nowhere until the cloud is chosen", () => {
