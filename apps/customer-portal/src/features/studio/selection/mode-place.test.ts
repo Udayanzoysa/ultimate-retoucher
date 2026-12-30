@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keptHeights, missingRoom, movedBy, type Place } from "./mode-place.ts";
+import { keptHeights, missingRoom, movedBy, otherSize, type Place } from "./mode-place.ts";
 
 /** The panel’s numbers at 1366x640 with Heal open in Standard, on the photo page. */
 const heal: Place = { y: 331, top: 218, tools: 28, below: 253 };
@@ -68,4 +68,15 @@ test("a page that cannot scroll as far as the selector sank gets that much room 
   assert.equal(missingRoom(74, 1133, 958), 249);
   // It goes on below the window, further than the way.
   assert.equal(missingRoom(74, 844, 1000), 0);
+});
+
+test("a window that got wider, narrower, higher or lower, or was turned, has another size", () => {
+  const kept = { width: 390, height: 844 };
+  for (const now of [{ width: 430, height: 844 }, { width: 360, height: 844 }, { width: 390, height: 900 }, { width: 390, height: 700 }, { width: 844, height: 390 }]) {
+    assert.equal(otherSize(kept, now), true);
+  }
+});
+
+test("the same layout is no other size, whatever the bars of the browser do", () => {
+  assert.equal(otherSize({ width: 390, height: 844 }, { width: 390, height: 844 }), false);
 });

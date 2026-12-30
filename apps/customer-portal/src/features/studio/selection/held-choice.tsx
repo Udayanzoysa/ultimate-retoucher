@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { ProcessingChoice } from "../engine/processing-choice";
-import { keptHeights, missingRoom, movedBy, type Place } from "./mode-place";
+import { keptHeights, missingRoom, movedBy, otherSize, type Place, type Size } from "./mode-place";
 
 type Parts = { panel: HTMLElement; top: HTMLElement; foot: HTMLElement; choice: HTMLElement };
 
@@ -17,6 +17,8 @@ function measure({ panel, top, foot, choice }: Parts): Pressed {
     panelHeight: panel.getBoundingClientRect().height, pageScroll: document.documentElement.scrollTop,
   };
 }
+
+const layoutSize = (): Size => ({ width: document.documentElement.clientWidth, height: document.documentElement.clientHeight });
 
 /** Puts the choice back where it was pressed, before anything is painted. Gives what lets go of the heights it kept. */
 function hold(parts: Parts, before: Pressed): (() => void) | undefined {
@@ -81,7 +83,14 @@ export function HeldChoice({ view, top, foot, onChange, ...choice }: ComponentPr
     // Safari gives a radio button no focus on a mouse press.
     const radio = on.choice.querySelector<HTMLInputElement>("input:checked");
     if (radio !== document.activeElement) radio?.focus({ preventScroll: true });
-    return hold(on, before);
+    const letGo = hold(on, before);
+    if (!letGo) return undefined;
+    // In a window of another size the panel is as if it was just opened, and the next choice starts from there.
+    const size = layoutSize();
+    const resized = () => { if (otherSize(size, layoutSize())) end(); };
+    const end = () => { removeEventListener("resize", resized); letGo(); };
+    addEventListener("resize", resized);
+    return end;
   }, [choice.value, view]);
 
   return (

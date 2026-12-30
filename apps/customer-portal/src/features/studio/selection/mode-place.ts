@@ -21,6 +21,14 @@ export function keptHeights(before: Place, now: Place): { top: number; foot: num
   return { top: Math.max(0, before.top + before.tools - now.tools), foot: now.tools + before.below };
 }
 
+/** The size of the page’s layout. The bars of a phone’s browser come and go with the scroll and do not change it. */
+export type Size = { width: number; height: number };
+
+/** Did the window get another size, so that heights kept for the one before say nothing any more? */
+export function otherSize(before: Size, now: Size): boolean {
+  return now.width !== before.width || now.height !== before.height;
+}
+
 /** How much longer a page must get to be scrolled by `way` more, when its content ends at `end` in the window. */
 export function missingRoom(way: number, windowHeight: number, end: number): number {
   return Math.max(0, way + windowHeight - end);
