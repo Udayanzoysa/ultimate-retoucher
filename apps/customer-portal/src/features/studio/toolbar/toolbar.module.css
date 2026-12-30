@@ -55,6 +55,11 @@
 @media (max-width: 767px) {
   .bar:has(.slot:not(:empty)) .label { position: absolute; width: 1px; min-width: 0; height: 1px; clip-path: inset(50%); }
 }
+/* Beside the panel it goes with them only while there is no room for it: the widest set of these buttons needs 504px, and
+   a label on a line of its own would make a fourth. */
+@container (max-width: 519px) {
+  .bar:has(.slot:not(:empty)) .label { position: absolute; width: 1px; min-width: 0; height: 1px; clip-path: inset(50%); }
+}
 /* Then the icons of the three views: earlier on a RAW photo, whose first name is longer. */
 @container (max-width: 379px) {
   .views[data-camera] .group:first-child svg { display: none; }
