@@ -60,7 +60,7 @@ export const heroContent = {
   headline: "Try AI Retouching Instantly — 20 Images For Free",
   lead: "Created by photographers for photographers to deliver natural results and an effortless workflow.",
   primaryCta: { label: "Try 20 images free", href: "/register" },
-  secondaryCta: { label: "Download desktop", href: "/portrait-volume" },
+  secondaryCta: { label: "Download desktop", href: "/downloads" },
   heroImage: {
     src: "/landing/hero-banner.jpg",
     alt: "Natural portrait photograph retouched with Ultimate Retoucher",

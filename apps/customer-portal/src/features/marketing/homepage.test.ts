@@ -32,7 +32,7 @@ test("homepage catalog contains Stitch Landing Page data and zero legacy Founder
   }
 
   assert.equal(heroContent.primaryCta.href, "/register");
-  assert.equal(heroContent.secondaryCta.href, "/portrait-volume");
+  assert.equal(heroContent.secondaryCta.href, "/downloads");
   assert.equal(freeAccessItems.length, 4);
   assert.equal(compareResultCards.length, 4);
   assert.equal(liveToolPresets.length, 3);

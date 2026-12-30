@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@founders/api-client";
-import { useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Copy, Download as DownloadIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -35,7 +35,7 @@ function DownloadItem({ item }: { item: Download }) {
         {item.channel === "beta" && <span className={styles.beta}>Beta</span>}
         <span className={styles.meta}>{downloadMeta(item)}</span>
       </div>
-      <a className="button button-mint button-small" href={item.url} aria-label={`Download version ${item.version} for ${name}`}><DownloadIcon size={14} aria-hidden="true" /> Download</a>
+      <a className="button button-mint button-small" href={item.url} aria-label={`Download Ultimate Retoucher ${item.version} for ${name}`}><DownloadIcon size={14} aria-hidden="true" /> Download</a>
     </div>
     {item.notes.trim() && <p className={styles.notes}>{item.notes}</p>}
     {item.sha256 && <details className={styles.check}><summary>Check the file</summary><div>
@@ -51,14 +51,17 @@ function Platform({ title, items }: { title: string; items: Download[] }) {
 }
 
 export function Downloads() {
+  const [queryClient] = useState(() => new QueryClient());
+  return <QueryClientProvider client={queryClient}><DownloadCatalog /></QueryClientProvider>;
+}
+
+function DownloadCatalog() {
   const downloads = useQuery({ queryKey: downloadsKey, queryFn: ({ signal }) => api<Download[]>("/downloads/", { signal }) });
   const latest = downloads.data ? latestDownloads(downloads.data) : null;
-  return <><PageIntro title="Downloads" description="Get the Ultimate Retoucher app for your computer." />
+  return <><PageIntro title="Download Ultimate Retoucher" description="Get the desktop app for Windows or Mac." />
     {downloads.isPending && <Loading label="Checking for the latest app…" />}
     {downloads.isError && <ErrorNotice error={downloads.error} onRetry={downloads.refetch} />}
-    {latest && (latest.windows.length || latest.mac.length
-      ? <div className={styles.platforms}><Platform title="Windows" items={latest.windows} /><Platform title="Mac" items={latest.mac} /></div>
-      : <Empty title="Coming soon" detail="The app isn’t ready to download yet." />)}
+    {latest && <div className={styles.platforms}><Platform title="Ultimate Retoucher for Windows" items={latest.windows} /><Platform title="Ultimate Retoucher for Mac" items={latest.mac} /></div>}
   </>;
 }
 

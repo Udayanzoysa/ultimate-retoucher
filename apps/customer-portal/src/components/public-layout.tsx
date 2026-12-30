@@ -11,7 +11,7 @@ const homepageNavLinks = [
   { href: "/#results", label: "Use for" },
   { href: "/tools", label: "Products" },
   { href: "/#free-access", label: "Free Products" },
-  { href: "/portrait-volume", label: "Desktop App" },
+  { href: "/downloads", label: "Desktop App" },
   { href: "/support", label: "Support" },
 ];
 
@@ -172,7 +172,7 @@ export function PublicLayout({
                 <h3>Support</h3>
                 <ul>
                   <li><Link href="/tools">Tools</Link></li>
-                  <li><Link href="/portrait-volume">Desktop App</Link></li>
+                  <li><Link href="/downloads">Desktop App</Link></li>
                   <li><Link href="/help">Help</Link></li>
                   <li><Link href="/support">Support</Link></li>
                 </ul>
