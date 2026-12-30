@@ -913,6 +913,8 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
   const { baseJobId: retouchBaseJobId, blocked: retouchBlocked } = retouchBase(source, photoDevelop);
   const retouchResult = retouchJob
     && <SelectionResult job={retouchJob} capabilities={capabilities.data} cloudSpecs={cloudOperation?.cloudTools ?? []} problem={jobProblem(retouchJob)} />;
+  // Until it is completed the edit on screen says how it stands in every view: Camera RAW opens while it still runs.
+  const retouchUnfinished = Boolean(retouchJob && retouchJob.status !== "completed");
   const developing = developView && developStage === "developing" && !previewing;
   // The last ready development kept in this tab, unless the job list says it was superseded since (its file is gone);
   // else the photo's current development (after a reload, or on a superseded development's page).
@@ -1104,13 +1106,14 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
           loading={catalog.isPending || loadingJob} failure={catalog.isError}
           empty={!catalog.isPending && !catalog.isError && !operations.length && !selectionOperation && !retouchJob}
           onRetry={() => void catalog.refetch()}>
+          {!jobUnknown && shown !== "retouch" && retouchUnfinished && <div className={p.edit}>{retouchResult}</div>}
           {!jobUnknown && shown === "retouch" && (selectionOperation || retouchJob) && (
             <div className={p.view}>
               {retouchWaiting || !selectionOperation
                 ? <>{retouchResult}{retouchWaiting && <p className={styles.toolMessage} role="status">{retouchWaiting}</p>}</>
                 : <SelectionSection capabilities={capabilities.data} failed={capabilities.isError} onRetry={() => void capabilities.refetch()}
                   draft={shownDraft} disabled={upload.isPending || editingBlocked} rawPhoto={Boolean(rawPhoto)}
-                  openTool={openTool} onOpenTool={setOpenTool} keepResult={Boolean(retouchJob && retouchJob.status !== "completed")}
+                  openTool={openTool} onOpenTool={setOpenTool} keepResult={retouchUnfinished}
                   onChange={(next) => {
                     setSelectionDraft(next);
                     retouch.clearProblem();
