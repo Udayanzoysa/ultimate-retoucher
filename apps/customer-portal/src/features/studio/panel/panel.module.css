@@ -29,6 +29,8 @@
 /* Beside the photo it is held at the end of the panel, so it is seen however far the view is scrolled. Only the tool list of an old edit can be longer than its 220px, and then scrolls in it. */
 @media (min-width: 768px) and (min-height: 481px) {
   .edit { flex: none; order: 1; position: sticky; bottom: 0; z-index: 1; max-height: 220px; margin-top: auto; padding: 12px 12px 16px 16px; border-top: 1px solid var(--color-border-subtle); background: var(--color-surface); overflow-y: auto; scrollbar-width: thin; }
+  /* A box that scrolls is a stop for Tab. Its ring is inside, because the panel cuts what is outside the box. */
+  .edit:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* The panel ends where the window ends, also before the page is scrolled. A control that takes the focus stops above the box, with its ring. */
   .panel:has(> .edit) { max-height: calc(100vh - 77px); scroll-padding-bottom: 226px; }
   /* Its line stands for the one under the last tool. */
