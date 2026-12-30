@@ -1,8 +1,9 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { creditSummaryKey, studioQueries, type EditingJob } from "../api";
+import { isAwaited } from "../controls/awaited";
 import { displayError } from "../display-error";
 import { capabilitiesKey } from "../engine/capabilities";
 import type { Selection } from "./draft";
@@ -24,7 +25,9 @@ export function usePhotoRetouch({ pageJobId, onStarted }: {
   const [review, setReview] = useState<Review | null>(null);
   const [problem, setProblem] = useState("");
 
+  const priceKey = ["price", useId()];
   const pricing = useMutation({
+    mutationKey: priceKey,
     mutationFn: async (request: Omit<Review, "quote">): Promise<Review> => ({ ...request, quote: await createQuote(request.selection, 1) }),
     onError: () => void client.invalidateQueries({ queryKey: capabilitiesKey }),
   });
@@ -50,7 +53,7 @@ export function usePhotoRetouch({ pageJobId, onStarted }: {
     clearProblem: () => setProblem(""),
     /** Asks for the price, then for the customer's yes. */
     ask(request: Omit<Review, "quote">) {
-      if (busy) return;
+      if (busy || isAwaited(client, priceKey)) return;
       setProblem("");
       pricing.mutate(request, {
         onSuccess: setReview,

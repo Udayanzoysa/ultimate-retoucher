@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState } from "react";
+import { isAwaited } from "../controls/awaited";
 import { displayError } from "../display-error";
 import { capabilitiesKey, getCapabilities } from "../engine/capabilities";
 import p from "../panel/panel.module.css";
@@ -51,7 +52,9 @@ export function BatchNew() {
     };
   }, [picked, limit]);
 
+  const priceKey = ["price", useId()];
   const pricing = useMutation({
+    mutationKey: priceKey,
     mutationFn: async (request: Omit<Review, "quote">): Promise<Review> => ({
       ...request, quote: await createQuote(request.selection, request.files.length),
     }),
@@ -74,7 +77,7 @@ export function BatchNew() {
   const busy = pricing.isPending || start.isPending || start.isSuccess;
 
   function ask(selection: Selection) {
-    if (busy || !files.length) return;
+    if (busy || !files.length || isAwaited(client, priceKey)) return;
     setProblem("");
     pricing.mutate({ name: name.trim(), files, selection }, {
       onSuccess: setReview,
