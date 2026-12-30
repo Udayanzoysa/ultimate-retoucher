@@ -1,6 +1,3 @@
-export const ULTIMATE_RETOUCHER_SETUP_URL =
-  "https://github.com/Udayanzoysa/founder-studio/releases/download/portrait-volume-v1.0.0/Founders-Studio-Portrait-Volume-1.0.0-x64.exe";
-
 export interface UltimateRetoucherZone {
   id: string;
   number: string;

@@ -15,7 +15,6 @@ import {
   studioTestimonials,
 } from "./catalog-data.ts";
 import {
-  ULTIMATE_RETOUCHER_SETUP_URL,
   helpGuides,
   supportHelpCards,
   toolsCatalog,
@@ -69,7 +68,7 @@ test("homepage catalog contains Stitch Landing Page data and zero legacy Founder
     totalLkr: 26000,
   });
 
-  assert.match(ULTIMATE_RETOUCHER_SETUP_URL, /^https:\/\/github\.com\/.+\.exe$/);
+  assert.equal(/Founders-Studio-Portrait-Volume/.test(readFileSync(join(dir, "subpages-data.ts"), "utf8")), false);
   assert.equal(ultimateRetoucherZones.length, 4);
   assert.equal(ultimateRetoucherWorkflowRows.length, 4);
   assert.equal(toolsCatalog.length, 7);

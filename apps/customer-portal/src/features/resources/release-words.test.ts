@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { archLabel, compareVersions, downloadMeta, latestDownloads, platformLabel, sizeLabel, type Download } from "./release-words.ts";
+import {
+  archLabel,
+  compareVersions,
+  downloadMeta,
+  latestDownloads,
+  platformLabel,
+  primaryMacDownload,
+  primaryWindowsDownload,
+  safeDownloadHref,
+  sizeLabel,
+  type Download,
+} from "./release-words.ts";
 
 const item = (over: Partial<Download>): Download => ({
   id: "x", os: "windows", arch: "x64", version: "0.1.0", channel: "stable", size: 1, sha256: "", notes: "", url: "/api/v1/downloads/x/file/", ...over,
@@ -69,4 +80,23 @@ test("no size means no size text and no stray separator", () => {
   assert.equal(downloadMeta(item({ size: 190_840_832 })), "64-bit · 182 MB");
   assert.equal(downloadMeta(item({ size: 0 })), "64-bit · Under 1 KB");
   assert.equal(sizeLabel(1023), "Under 1 KB");
+});
+
+test("primary installers prefer Windows x64 and Apple silicon Mac from admin releases", () => {
+  const armWin = item({ id: "w-arm", os: "windows", arch: "arm64", version: "1.2.0" });
+  const x64Win = item({ id: "w-x64", os: "windows", arch: "x64", version: "1.0.0", channel: "beta" });
+  const intelMac = item({ id: "m-x64", os: "mac", arch: "x64", version: "1.0.0" });
+  const appleMac = item({ id: "m-arm", os: "mac", arch: "arm64", version: "1.1.0" });
+  assert.equal(primaryWindowsDownload([armWin, x64Win])?.id, "w-x64");
+  assert.equal(primaryMacDownload([intelMac, appleMac])?.id, "m-arm");
+  assert.equal(primaryWindowsDownload([]), null);
+});
+
+test("safeDownloadHref allows API file paths and HTTPS URLs while blocking unsafe protocols", () => {
+  assert.equal(safeDownloadHref("/api/v1/downloads/123/file/"), "/api/v1/downloads/123/file/");
+  assert.equal(safeDownloadHref("https://cdn.ultimateretoucher.com/app.exe"), "https://cdn.ultimateretoucher.com/app.exe");
+  assert.equal(safeDownloadHref("javascript:alert(1)"), null);
+  assert.equal(safeDownloadHref("//evil.test/app.exe"), null);
+  assert.equal(safeDownloadHref("http://insecure.example/app.exe"), null);
+  assert.equal(safeDownloadHref(""), null);
 });

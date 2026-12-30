@@ -69,3 +69,25 @@ export function latestDownloads(downloads: Download[]): { windows: Download[]; m
   });
   return { windows: pick("windows"), mac: pick("mac") };
 }
+
+export function primaryWindowsDownload(downloads: Download[]): Download | null {
+  const { windows } = latestDownloads(downloads);
+  return windows.find((item) => item.arch === "x64") ?? windows[0] ?? null;
+}
+
+export function primaryMacDownload(downloads: Download[]): Download | null {
+  const { mac } = latestDownloads(downloads);
+  return mac.find((item) => item.arch === "arm64") ?? mac[0] ?? null;
+}
+
+export function safeDownloadHref(rawUrl: string | null | undefined): string | null {
+  const value = (rawUrl ?? "").trim();
+  if (!value) return null;
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}

@@ -1,11 +1,19 @@
 "use client";
 
-import { ArrowDown, ChevronLeft, ChevronRight, Download, ZoomIn } from "lucide-react";
+import { ArrowDown, ChevronLeft, ChevronRight, Download as DownloadIcon, ZoomIn } from "lucide-react";
+import { api } from "@founders/api-client";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { clampSplit, stepSplit } from "@/components/before-after-state";
 import {
-  ULTIMATE_RETOUCHER_SETUP_URL,
+  downloadsKey,
+  primaryMacDownload,
+  primaryWindowsDownload,
+  safeDownloadHref,
+  type Download,
+} from "@/features/resources/release-words";
+import {
   ultimateRetoucherWorkflowRows,
   ultimateRetoucherZones,
 } from "./subpages-data";
@@ -14,6 +22,26 @@ import styles from "./subpages.module.css";
 type InspectorMode = "original" | "split" | "result";
 
 export function UltimateRetoucherView() {
+  const [queryClient] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={queryClient}>
+      <UltimateRetoucherContent />
+    </QueryClientProvider>
+  );
+}
+
+function UltimateRetoucherContent() {
+  const downloads = useQuery({
+    queryKey: downloadsKey,
+    queryFn: ({ signal }) => api<Download[]>("/downloads/", { signal }),
+    staleTime: 30_000,
+  });
+  const windowsInstaller = downloads.data ? primaryWindowsDownload(downloads.data) : null;
+  const macInstaller = downloads.data ? primaryMacDownload(downloads.data) : null;
+  const windowsDownloadHref = safeDownloadHref(windowsInstaller?.url);
+  const displayVersion = windowsInstaller?.version ?? macInstaller?.version ?? null;
+  const releaseChannelNote =
+    windowsInstaller?.channel === "beta" ? `Version ${windowsInstaller.version} (Beta)` : displayVersion ? `Version ${displayVersion}` : "Latest Admin Release";
   const [split, setSplit] = useState(50);
   const [mode, setMode] = useState<InspectorMode>("split");
   const [zoomed, setZoomed] = useState(false);
@@ -77,7 +105,9 @@ export function UltimateRetoucherView() {
       <section aria-label="Ultimate Retoucher Desktop & Mac" className={styles.heroSection}>
         <div className={`${styles.frame} ${styles.heroGrid}`}>
           <div className={styles.heroCopyCol}>
-            <span className={styles.monoKicker}>Windows &amp; macOS Desktop Studio · Version 1.0.0</span>
+            <span className={styles.monoKicker}>
+              Windows &amp; macOS Desktop Studio{displayVersion ? ` · Version ${displayVersion}` : ""}
+            </span>
             <h1 className={styles.heroDisplay}>
               Ultimate Retoucher
               <br />
@@ -89,12 +119,25 @@ export function UltimateRetoucherView() {
             </p>
 
             <div className={styles.heroActions}>
-              <a id="download" href={ULTIMATE_RETOUCHER_SETUP_URL} className={styles.btnPrimary}>
-                <Download size={16} aria-hidden="true" />
-                <span>Download for Windows</span>
-              </a>
+              {windowsDownloadHref ? (
+                <a
+                  id="download"
+                  href={windowsDownloadHref}
+                  download
+                  aria-label={`Download Ultimate Retoucher ${windowsInstaller?.version ?? ""} for Windows`}
+                  className={styles.btnPrimary}
+                >
+                  <DownloadIcon size={16} aria-hidden="true" />
+                  <span>Download for Windows</span>
+                </a>
+              ) : (
+                <Link id="download" href="/downloads" className={styles.btnPrimary}>
+                  <DownloadIcon size={16} aria-hidden="true" />
+                  <span>Download for Windows</span>
+                </Link>
+              )}
               <Link href="/downloads" className={styles.btnSecondary}>
-                <Download size={16} aria-hidden="true" />
+                <DownloadIcon size={16} aria-hidden="true" />
                 <span>Mac &amp; all installers</span>
               </Link>
               <a href="#results" className={styles.btnAnchorMuted}>
@@ -104,7 +147,7 @@ export function UltimateRetoucherView() {
             </div>
 
             <div className={styles.specLine}>
-              <span>Version 1.0.0</span>
+              <span>{releaseChannelNote}</span>
               <span aria-hidden="true">·</span>
               <span>Windows x64 &amp; macOS Universal</span>
               <span aria-hidden="true">·</span>
@@ -321,7 +364,7 @@ export function UltimateRetoucherView() {
             <dl className={styles.specDl}>
               <div>
                 <dt>Version</dt>
-                <dd>1.0.0</dd>
+                <dd>{displayVersion ?? "Managed via Admin Console"}</dd>
               </div>
               <div>
                 <dt>Platform</dt>
@@ -365,17 +408,29 @@ export function UltimateRetoucherView() {
               <span className={styles.darkKickerAccent}>Windows x64 &amp; macOS Universal</span>
               <h2 className={styles.darkHeading}>Ready to shape light on your desktop?</h2>
               <p className={styles.ctaBannerLeadDark}>
-                Download Ultimate Retoucher 1.0.0 for Windows or check installers for Mac. Keep every portrait on your
-                computer and export full-resolution PNGs in seconds.
+                Download Ultimate Retoucher{displayVersion ? ` ${displayVersion}` : ""} for Windows or check
+                installers for Mac. Keep every portrait on your computer and export full-resolution PNGs in seconds.
               </p>
             </div>
             <div className={styles.heroActionsClean}>
-              <a href={ULTIMATE_RETOUCHER_SETUP_URL} className={styles.btnBannerPrimary}>
-                <Download size={16} aria-hidden="true" />
-                <span>Download for Windows</span>
-              </a>
+              {windowsDownloadHref ? (
+                <a
+                  href={windowsDownloadHref}
+                  download
+                  aria-label={`Download Ultimate Retoucher ${windowsInstaller?.version ?? ""} for Windows`}
+                  className={styles.btnBannerPrimary}
+                >
+                  <DownloadIcon size={16} aria-hidden="true" />
+                  <span>Download for Windows</span>
+                </a>
+              ) : (
+                <Link href="/downloads" className={styles.btnBannerPrimary}>
+                  <DownloadIcon size={16} aria-hidden="true" />
+                  <span>Download for Windows</span>
+                </Link>
+              )}
               <Link href="/downloads" className={styles.btnBannerSecondary}>
-                <Download size={16} aria-hidden="true" />
+                <DownloadIcon size={16} aria-hidden="true" />
                 <span>Mac &amp; installers</span>
               </Link>
             </div>
