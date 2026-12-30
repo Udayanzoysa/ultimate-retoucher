@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   authRedirectPath,
   clearAuthQuery,
+  closesOnNavigation,
   parseAuthQuery,
   passwordStrengthHint,
   passwordStrengthScore,
@@ -71,4 +73,18 @@ test("readApiFieldErrors normalizes array and string values", () => {
     { email: "Enter a valid email.", whatsappNumber: "Required." },
   );
   assert.deepEqual(readApiFieldErrors(null), {});
+});
+
+test("the window stays open when the new address asks for it, and closes on every other page", () => {
+  // A signed-out visitor presses Buy: /buy sends them to /?auth=signin&next=%2Fbuy.
+  assert.equal(closesOnNavigation("?auth=signin&next=%2Fbuy", ORIGIN), false);
+  assert.equal(closesOnNavigation("?auth=register", ORIGIN), false);
+  assert.equal(closesOnNavigation("", ORIGIN), true);
+  assert.equal(closesOnNavigation("?filter=standard", ORIGIN), true);
+  assert.equal(closesOnNavigation("?auth=unknown", ORIGIN), true);
+});
+
+test("a change of page asks that rule before it closes the window", () => {
+  const source = readFileSync(new URL("./auth-modal.tsx", import.meta.url), "utf8");
+  assert.match(source, /if \(closesOnNavigation\(window\.location\.search, window\.location\.origin\)\)/);
 });

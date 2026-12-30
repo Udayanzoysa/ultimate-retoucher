@@ -29,6 +29,7 @@ import {
 import { useAppearance } from "./appearance";
 import {
   clearAuthQuery,
+  closesOnNavigation,
   parseAuthQuery,
   passwordStrengthHint,
   passwordStrengthScore,
@@ -90,18 +91,24 @@ export function AuthTrigger({
   );
 }
 
+/** Keeps the modal in step with `?auth=`: it opens with the address and closes when the address drops it (browser Back). */
 function AuthQuerySync({
   onQueryOpen,
+  onQueryClose,
 }: {
   onQueryOpen: (mode: AuthModalMode, next: string | null) => void;
+  onQueryClose: () => void;
 }) {
   const searchParams = useSearchParams();
   const queryString = searchParams.toString();
+  const openedByQuery = useRef(false);
 
   useEffect(() => {
     const parsed = parseAuthQuery(queryString, window.location.origin);
     if (parsed) onQueryOpen(parsed.mode, parsed.next);
-  }, [onQueryOpen, queryString]);
+    else if (openedByQuery.current) onQueryClose(); // Never a modal that a button opened.
+    openedByQuery.current = parsed !== null;
+  }, [onQueryClose, onQueryOpen, queryString]);
 
   return null;
 }
@@ -143,6 +150,11 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
     setActiveMode(mode);
   }, []);
 
+  const handleQueryClose = useCallback(() => {
+    setActiveMode(null);
+    setRequestedNext(null);
+  }, []);
+
   const closeAuth = useCallback(() => {
     setActiveMode(null);
     setRequestedNext(null);
@@ -164,12 +176,15 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Close cleanly if navigation takes the visitor away (e.g. into Studio or Verify Email).
+  // A signed-out visitor on /buy is sent to `/?auth=signin`: AuthQuerySync has just opened the modal for that address, so it stays.
   useEffect(() => {
     if (prevPathnameRef.current !== pathname) {
       prevPathnameRef.current = pathname;
-      setActiveMode(null);
-      setRequestedNext(null);
       returnFocusRef.current = null;
+      if (closesOnNavigation(window.location.search, window.location.origin)) {
+        setActiveMode(null);
+        setRequestedNext(null);
+      }
     }
   }, [pathname]);
 
@@ -177,7 +192,7 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
     <AuthModalContext.Provider value={{ openAuth, closeAuth }}>
       {children}
       <Suspense fallback={null}>
-        <AuthQuerySync onQueryOpen={handleQueryOpen} />
+        <AuthQuerySync onQueryOpen={handleQueryOpen} onQueryClose={handleQueryClose} />
       </Suspense>
       <AuthModalDialog
         mode={activeMode}
@@ -374,7 +389,7 @@ function AuthModalDialog({
 
   const strength = passwordStrengthScore(regPassword);
   const strengthText = passwordStrengthHint(regPassword);
-  const closeGuards = closeHandlers(pending, onClose);
+  const closeGuards = closeHandlers(pending && mode !== null, onClose);
 
   return (
     <dialog
