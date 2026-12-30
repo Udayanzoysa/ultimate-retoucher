@@ -1,0 +1,47 @@
+.host { position: relative; display: inline-flex; }
+.tip {
+  position: absolute;
+  z-index: 8;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  width: max-content;
+  max-width: 240px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border-control);
+  border-radius: 6px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  box-shadow: var(--shadow-pop);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+}
+.below { top: calc(100% + 6px); left: 0; }
+.belowEnd { top: calc(100% + 6px); right: 0; }
+.left { right: calc(100% + 8px); top: 50%; transform: translateY(-50%); }
+
+/* Under the pointer the tip waits a moment; it fades in only where less motion was not asked for. */
+@media (hover: hover) {
+  .host:hover > .tip { visibility: visible; opacity: 1; transition: visibility 0s .3s, opacity 0s .3s; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .host:hover > .tip { transition: visibility 0s .3s, opacity .12s ease-out .3s; }
+}
+/* On keyboard focus it shows at once, also when the pointer came to rest on the control a moment before. */
+.host:has(> :focus-visible) > .tip { visibility: visible; opacity: 1; transition: none; }
+/* Put away by Escape, a click or a touch. */
+.host[data-tip="off"]:is(:hover, :has(> :focus-visible)) > .tip { visibility: hidden; opacity: 0; transition: none; }
+
+/* The photo toolbar’s root: above the photo area, below the rail. */
+.anchor { position: relative; z-index: 2; }
+
+@media (max-width: 767px) {
+  /* A toolbar tip opens under the bar’s left end and stays inside its width, so the page never scrolls sideways. */
+  .anchor .host { position: static; }
+  .anchor .tip { top: calc(100% + 4px); left: 8px; right: auto; max-width: calc(100% - 16px); }
+  /* The rail’s tiles show their names, and a tip to the left would be cut by the scrolling row. */
+  .left { display: none; }
+}

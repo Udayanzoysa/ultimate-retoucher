@@ -1,0 +1,80 @@
+/* The PC app’s rail. It never scrolls or clips, or its tips would be cut: in a short window its items shrink instead. */
+.rail {
+  grid-area: rail;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(100vh - 77px);
+  max-height: 100vh;
+  padding: 12px 8px;
+  background: var(--color-chrome);
+  border-left: 1px solid var(--color-border-subtle);
+}
+.item { flex: 0 1 40px; width: 40px; min-height: 28px; }
+.button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.button:not([aria-disabled="true"]):hover { color: var(--color-text); background: var(--color-surface-raised); border-color: var(--color-border-subtle); }
+.button[aria-expanded="true"], .button[aria-expanded="true"]:hover { color: var(--color-accent); border-color: var(--color-accent); background: var(--tint); }
+/* The button is dimmed, never its host, so the tip stays readable. */
+.button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.name { display: none; }
+.dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--color-accent); box-shadow: 0 0 0 2px var(--color-chrome); }
+.divider { flex: none; width: 24px; height: 1px; background: var(--color-border-subtle); }
+
+@media (min-width: 768px) and (max-height: 680px) {
+  .rail { gap: 5px; padding-block: 8px; }
+  .item { flex-basis: 34px; }
+}
+/* The narrower rail column. */
+@media (min-width: 768px) and (max-width: 1160px) {
+  .item { width: 36px; flex-basis: 36px; }
+}
+/* A wide but short window: the rail moves with the page, so every button can be reached. */
+@media (min-width: 768px) and (max-height: 480px) {
+  .rail { position: relative; max-height: none; }
+}
+
+/* One column: a row of tiles with their names, which scrolls sideways. */
+@media (max-width: 767px) {
+  .rail {
+    grid-area: auto;
+    position: static;
+    z-index: auto;
+    flex-direction: row;
+    align-items: stretch;
+    min-height: 0;
+    max-height: none;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 8px 12px;
+    border-left: 0;
+    border-top: 1px solid var(--color-border-subtle);
+  }
+  .rail:empty { display: none; }
+  .item { flex: none; width: auto; min-width: 64px; max-width: 112px; height: 56px; }
+  .button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 8px; }
+  .name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; }
+  .divider { align-self: center; width: 1px; height: 32px; }
+}
+
+@media (forced-colors: active) {
+  .button[aria-expanded="true"], .button[aria-expanded="true"]:hover { background: Highlight; color: HighlightText; border-color: Highlight; }
+  .dot { background: Highlight; }
+  .button[aria-expanded="true"] .dot { background: HighlightText; }
+}

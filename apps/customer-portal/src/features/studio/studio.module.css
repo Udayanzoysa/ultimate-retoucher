@@ -60,7 +60,8 @@
 .studio button:disabled { opacity: .52; cursor: not-allowed; }
 .creditChip { display: inline-flex; align-items: center; gap: 6px; color: var(--color-accent); font-size: 12px; font-weight: 600; background: var(--tint); padding: 8px 11px; border-radius: 999px; white-space: nowrap; }
 .creditChip:hover { background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface)); }
-.workspaceGrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "canvas panel"; min-height: calc(100vh - 77px); }
+.workspaceGrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px 56px; grid-template-areas: "canvas panel rail"; min-height: calc(100vh - 77px); }
+@media (max-width: 1160px) { .workspaceGrid { grid-template-columns: minmax(0, 1fr) 264px 48px; } }
 .center { grid-area: canvas; min-width: 0; display: flex; flex-direction: column; }
 .toolMessage { color: var(--canvas-muted); line-height: 1.45; margin: 0; font-size: 12px; }
 .toolMessage button, .previewError button { color: var(--color-accent); background: transparent; border: 0; text-decoration: underline; cursor: pointer; padding: 2px; font-size: inherit; }
@@ -192,8 +193,9 @@
   .stageArea[data-sticky="true"] { position: sticky; top: 0; z-index: 3; max-height: 46vh; }
   .stageArea[data-sticky="true"] .canvas { min-height: 0; flex: 1 1 auto; padding: 8px; overflow: auto; place-items: safe center; scrollbar-width: thin; scrollbar-color: var(--color-border-control) transparent; }
   .stageArea[data-sticky="true"] :is(.sliderStage, .singlePhoto img, .sideBySide img) { max-height: calc(46vh - 100px); }
-  /* Keyboard focus in the panel stops below the pinned stage. */
-  .workspaceGrid:has(.stageArea[data-sticky="true"]) aside :is(button, a, input, select, summary, textarea) { scroll-margin-top: calc(46vh + 8px); }
+  /* Keyboard focus in the panel and on a rail tile stops below the pinned stage. */
+  .workspaceGrid:has(.stageArea[data-sticky="true"]) aside :is(button, a, input, select, summary, textarea, [tabindex="-1"]),
+  .workspaceGrid:has(.stageArea[data-sticky="true"]) > [role="toolbar"] button { scroll-margin-top: calc(46vh + 8px); }
   /* One row that scrolls sideways, so a long history does not push the tools down. */
   .versionItems { scrollbar-width: thin; }
   .drop { min-height: 228px; }
@@ -204,7 +206,8 @@
   .stageArea[data-sticky="true"] { position: static; max-height: none; }
   .stageArea[data-sticky="true"] .canvas { min-height: min(45vh, 390px); flex: 1; padding: 16px; overflow: visible; place-items: center; }
   .stageArea[data-sticky="true"] :is(.sliderStage, .singlePhoto img, .sideBySide img) { max-height: 60vh; }
-  .workspaceGrid:has(.stageArea[data-sticky="true"]) aside :is(button, a, input, select, summary, textarea) { scroll-margin-top: 0; }
+  .workspaceGrid:has(.stageArea[data-sticky="true"]) aside :is(button, a, input, select, summary, textarea, [tabindex="-1"]),
+  .workspaceGrid:has(.stageArea[data-sticky="true"]) > [role="toolbar"] button { scroll-margin-top: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

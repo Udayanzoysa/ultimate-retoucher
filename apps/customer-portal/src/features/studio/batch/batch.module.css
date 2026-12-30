@@ -6,7 +6,6 @@
 .field input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .picked { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .picked p { margin: 0; }
-.panelBody { display: grid; gap: 10px; padding: 8px 12px 16px 16px; }
 
 .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 1100px; margin-inline: auto; padding: 20px clamp(14px, 2.5vw, 32px) 48px; }
 .about p { margin: 0; overflow-wrap: anywhere; }

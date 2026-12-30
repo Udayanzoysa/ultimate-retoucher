@@ -23,6 +23,9 @@ function offending(files: string[], bad: (line: string) => boolean): string[] {
   );
 }
 
+const read = (file: string) => readFileSync(join(srcDir, file), "utf8");
+const count = (text: string, pattern: RegExp) => (text.match(pattern) ?? []).length;
+
 test("no page says Founders", () => {
   const found = offending(sourceFiles(srcDir), (line) => /Founders/.test(line) && !line.includes("github.com"));
   assert.deepEqual(found, []);
@@ -131,4 +134,25 @@ test("a paid Premium start is confirmed under the disclosure and the quoted cred
   assert.match(quote, /quoteCostLine\(quote\)/);
   const single = readFileSync(join(srcDir, "features/studio/workspace.tsx"), "utf8");
   assert.match(single, /review\?\.cloud && <p className=\{styles\.disclosure\}>[^\n]*\{premiumDisclosure\}/);
+});
+
+test("choosing a mode or opening a tool only changes the draft; one place asks for a price", () => {
+  const section = read("features/studio/selection/selection-section.tsx");
+  assert.match(section, /onChange=\{\((\w+)\) => onChange\(setEngine\(draft, capabilities, \1\)\)\}/);
+  assert.equal(count(section, /\bsetEngine\(/g), 1);
+  assert.equal(count(section, /\btoggleTool\(/g), 1);
+  assert.equal(count(section, /\bonReview\(/g), 1);
+  const single = read("features/studio/workspace.tsx");
+  assert.match(single, /onChange=\{\((\w+)\) => \{\s*setSelectionDraft\(\1\);\s*retouch\.clearProblem\(\);\s*\}\}/);
+  assert.equal(count(single, /\bsetSelectionDraft\(/g), 1);
+  assert.equal(count(single, /\bretouch\.ask\(/g), 1);
+  assert.equal(count(read("features/studio/batch/batch-new.tsx"), /\bsetDraft\(/g), 1);
+});
+
+test("the Retouch panel does not show the Premium disclosure before the customer confirms", () => {
+  assert.doesNotMatch(read("features/studio/selection/selection-section.tsx"), /\b(engineLine|premiumDisclosure|premiumProcessor)\b/);
+});
+
+test("the tool rail cannot change the draft", () => {
+  assert.doesNotMatch(read("features/studio/rail/tool-rail.tsx"), /\b(toggleTool|setValue|setEngine|resetTool|selectionRequest)\b/);
 });
