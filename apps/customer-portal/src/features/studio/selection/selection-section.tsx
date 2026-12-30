@@ -4,6 +4,7 @@ import { LoaderCircle, RotateCcw, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Switch } from "../controls/choice-controls";
 import { ToolSlider } from "../controls/tool-slider";
+import { waitingPress } from "../controls/waiting-press";
 import { cloudGate, type Capabilities, type EngineId } from "../engine/capabilities";
 import { engineChoice } from "../engine/engine-choice";
 import { modeOptions } from "../engine/mode-options";
@@ -116,7 +117,7 @@ export function SelectionSection({
           {controls.length === 0 ? <p className={p.description}>No settings. Switch it on to apply it.</p> : (
             <div className={p.actions}>
               {/* At the defaults it is only marked disabled, so it keeps the focus after it is pressed. */}
-              <button type="button" className={`${styles.secondaryButton} ${styles.smallButton} ${s.reset}`}
+              <button type="button" className={`${styles.secondaryButton} ${styles.smallButton} ${styles.keepsFocus}`}
                 aria-label={`Reset ${tool.name}`} disabled={disabled} aria-disabled={untouched || undefined}
                 onClick={() => { if (!untouched) onChange(resetTool(draft, tool)); }}>
                 <RotateCcw aria-hidden="true" size={14} /> Reset
@@ -154,8 +155,9 @@ export function SelectionSection({
         {blocked && <p className={styles.toolMessage}>{blocked}</p>}
         {problem && <p role="alert" className={styles.warning}>{problem}</p>}
         <div className={p.actions}>
-          <button type="button" className={styles.primaryButton} disabled={disabled || Boolean(blocked) || !engineOpen || !selection}
-            onClick={() => { if (selection) onReview(selection); }}>
+          <button type="button" className={`${styles.primaryButton} ${styles.keepsFocus}`}
+            disabled={(disabled && !pricing) || Boolean(blocked) || !engineOpen || !selection}
+            {...waitingPress(pricing, () => { if (selection) onReview(selection); })}>
             {pricing ? <LoaderCircle size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
             {pricing ? "Checking the price…" : "Review and start"}
           </button>

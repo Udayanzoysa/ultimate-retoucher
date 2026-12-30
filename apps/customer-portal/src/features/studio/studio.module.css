@@ -57,7 +57,8 @@
 .secondaryButton:hover, .iconButton:hover { background: var(--tint); border-color: var(--color-text-muted); }
 .iconButton { width: 34px; padding: 0; flex: none; }
 .smallButton { min-height: 26px; padding: 1px 10px; font-size: 12px; }
-.studio button:disabled { opacity: .52; cursor: not-allowed; }
+/* `keepsFocus`: a button that is only marked disabled for a while, so that it does not lose the focus. */
+.studio button:disabled, .keepsFocus[aria-disabled="true"] { opacity: .52; cursor: not-allowed; }
 .creditChip { display: inline-flex; align-items: center; gap: 6px; color: var(--color-accent); font-size: 12px; font-weight: 600; background: var(--tint); padding: 8px 11px; border-radius: 999px; white-space: nowrap; }
 .creditChip:hover { background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface)); }
 .workspaceGrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px 56px; grid-template-areas: "canvas panel rail"; min-height: calc(100vh - 77px); }
