@@ -1,16 +1,56 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { PublicLayout } from "@/components/public-layout";
+import { HelpFaqClient, type HelpFaqItem } from "@/features/marketing/HelpFaqClient";
 
-export const metadata: Metadata = { title: "Help", alternates: { canonical: "/help" } };
+export const metadata: Metadata = {
+  title: "Help",
+  alternates: { canonical: "/help" },
+};
+
+const faqItems: HelpFaqItem[] = [
+  {
+    id: "uploads",
+    number: "01",
+    question: "Which files can I upload?",
+    answer:
+      "Choose a JPEG, PNG, or WebP photograph up to 64 MB and 64 megapixels. The studio keeps the original file beside your editing results.",
+    defaultOpen: true,
+  },
+  {
+    id: "processing",
+    number: "02",
+    question: "Where is my photo processed?",
+    answer:
+      "Standard processing runs on our own servers. Premium, which is part of the Pro plan, sends your photo to a third-party processor (Retouch4me Cloud) after you confirm. Before you confirm, the Studio shows the credits it will cost.",
+    defaultOpen: true,
+  },
+  {
+    id: "payment",
+    number: "03",
+    question: "When do I pay for an edit?",
+    answer:
+      "Check editing rates in Credits. A job reserves credits while it runs. Failed jobs release those credits back to your balance.",
+  },
+  {
+    id: "add-credits",
+    number: "04",
+    question: "How do I add credits?",
+    answer:
+      "Choose Buy credits on the Credits page or your dashboard, pick your credit packs, then pay by card or bank slip. If you pay by bank slip, the credits are added once the slip is approved.",
+  },
+  {
+    id: "history",
+    number: "05",
+    question: "Where can I find an earlier result?",
+    answer:
+      "Go to History after signing in. Open a completed job to compare the original and download the output.",
+  },
+];
 
 export default function HelpPage() {
-  return <PublicLayout><section className="public-frame public-inner public-faq"><h1>Help</h1><p>Answers about uploads, credits and editing results.</p>
-    <details open><summary>Which files can I upload?</summary><p>Choose a JPEG, PNG, or WebP photograph up to 64 MB and 64 megapixels. The studio keeps the original file beside your editing results.</p></details>
-    <details><summary>Where is my photo processed?</summary><p>Standard processing runs on our own servers. Premium, which is part of the Pro plan, sends your photo to a third-party processor (Retouch4me Cloud) after you confirm. Before you confirm, the Studio shows the credits it will cost.</p></details>
-    <details><summary>When do I pay for an edit?</summary><p>Check editing rates in Credits. A job reserves credits while it runs. Failed jobs release those credits back to your balance.</p></details>
-    <details><summary>How do I add credits?</summary><p>Choose Buy credits on the Credits page or your dashboard, pick your credit packs, then pay by card or bank slip. If you pay by bank slip, the credits are added once the slip is approved.</p></details>
-    <details><summary>Where can I find an earlier result?</summary><p>Go to History after signing in. Open a completed job to compare the original and download the output.</p></details>
-    <Link href="/login" className="button button-mint">Sign in</Link>
-  </section></PublicLayout>;
+  return (
+    <PublicLayout variant="homepage">
+      <HelpFaqClient items={faqItems} />
+    </PublicLayout>
+  );
 }
