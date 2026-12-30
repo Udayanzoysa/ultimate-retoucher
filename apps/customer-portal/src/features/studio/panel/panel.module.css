@@ -34,6 +34,10 @@
   /* Its line stands for the one under the last tool. */
   .panel:has(> .edit) > .section:last-child { border-bottom: 0; }
 }
+/* At exactly this width, an iPad held upright, the bar of the shell (51px, globals.css) stands above the studio, which has its columns already. */
+@media (width: 768px) and (min-height: 481px) {
+  .panel:has(> .edit) { min-height: calc(100vh - 128px); max-height: calc(100vh - 128px); }
+}
 
 .skeletons { display: grid; gap: 7px; padding: 0 12px 0 16px; }
 .skeletons span { display: block; height: 48px; background: var(--color-surface-raised); border-radius: 8px; animation: pulse 1.5s ease-in-out infinite alternate; }
