@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { ProcessingChoice } from "../engine/processing-choice";
-import { keptHeights, missingRoom, movedBy, otherSize, type Place, type Size } from "./mode-place";
+import { keptHeights, missingRoom, movedBy, otherSize, takenBack, type Place, type Size } from "./mode-place";
 
 type Parts = { panel: HTMLElement; top: HTMLElement; foot: HTMLElement; choice: HTMLElement };
 
@@ -24,7 +24,8 @@ const layoutSize = (): Size => ({ width: document.documentElement.clientWidth, h
 function hold(parts: Parts, before: Pressed): (() => void) | undefined {
   const { panel, top, foot } = parts;
   const page = document.documentElement;
-  if (!movedBy(before, measure(parts))) return undefined;
+  const now = measure(parts);
+  if (!movedBy(before, now) && !takenBack(before.pageScroll, now.pageScroll)) return undefined;
   const keep = (heights: ReturnType<typeof keptHeights>) => {
     top.style.minHeight = `${heights.top}px`;
     foot.style.minHeight = `${heights.foot}px`;

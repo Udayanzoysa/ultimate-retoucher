@@ -16,6 +16,14 @@ export function movedBy(before: Place, now: Place): number {
   return Math.abs(moved) < 0.5 ? 0 : moved;
 }
 
+/**
+ * Did the browser take the page’s scroll back, because the page got shorter than it was scrolled? Then the choice can
+ * stand in its place by chance, while everything outside the panel moved.
+ */
+export function takenBack(before: number, now: number): boolean {
+  return before - now >= 0.5;
+}
+
 /** The least heights of the part on top and of the foot: neither the way to the choice nor what is below it gets shorter. */
 export function keptHeights(before: Place, now: Place): { top: number; foot: number } {
   return { top: Math.max(0, before.top + before.tools - now.tools), foot: now.tools + before.below };

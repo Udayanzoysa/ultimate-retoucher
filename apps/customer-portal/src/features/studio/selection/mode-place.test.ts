@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keptHeights, missingRoom, movedBy, otherSize, type Place } from "./mode-place.ts";
+import { keptHeights, missingRoom, movedBy, otherSize, takenBack, type Place } from "./mode-place.ts";
 
 /** The panel’s numbers at 1366x640 with Heal open in Standard, on the photo page. */
 const heal: Place = { y: 331, top: 218, tools: 28, below: 253 };
@@ -68,6 +68,20 @@ test("a page that cannot scroll as far as the selector sank gets that much room 
   assert.equal(missingRoom(74, 1133, 958), 249);
   // It goes on below the window, further than the way.
   assert.equal(missingRoom(74, 844, 1000), 0);
+});
+
+test("a page that got shorter than it was scrolled: the browser took its scroll back", () => {
+  // At 390x844 with Heal open, at the page’s end: Premium has 100 less above the selector, which stands in its place by chance.
+  assert.equal(takenBack(405, 305), true);
+  assert.equal(takenBack(405, 405), false);
+  assert.equal(takenBack(0, 0), false);
+  // A part of a pixel is no move here either.
+  assert.equal(takenBack(405.3, 405), false);
+});
+
+test("a page that is scrolled further than before was not taken back", () => {
+  // Some browsers scroll along by themselves when something above gets taller, and then nothing has to be put back.
+  assert.equal(takenBack(305, 405), false);
 });
 
 test("a window that got wider, narrower, higher or lower, or was turned, has another size", () => {
