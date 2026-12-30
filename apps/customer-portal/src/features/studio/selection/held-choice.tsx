@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { ProcessingChoice } from "../engine/processing-choice";
-import { keptHeights, missingRoom, movedBy, otherHeight, otherSize, takenBack, type Place, type Size } from "./mode-place";
+import { keptHeights, missingRoom, movedBy, otherHeight, otherSize, outOfSight, takenBack, type Place, type Size } from "./mode-place";
 
 type Parts = { panel: HTMLElement; top: HTMLElement; foot: HTMLElement; choice: HTMLElement };
 
@@ -20,6 +20,9 @@ function measure({ panel, top, foot, choice }: Parts): Pressed {
 
 const layoutSize = (): Size => ({ width: document.documentElement.clientWidth, height: document.documentElement.clientHeight });
 
+/** Where the photo ends in the window: in one column it is pinned at the top (studio.module.css). New batch has none. */
+const photoEnd = () => document.querySelector('[data-sticky="true"]')?.getBoundingClientRect().bottom ?? 0;
+
 /** Puts the choice back where it was pressed, before anything is painted. Gives what lets go of the heights it kept. */
 function hold(parts: Parts, before: Pressed): (() => void) | undefined {
   const { panel, top, foot } = parts;
@@ -31,6 +34,14 @@ function hold(parts: Parts, before: Pressed): (() => void) | undefined {
     return !movedBy(before, now) && !takenBack(before.pageScroll, now.pageScroll) && (oneColumn || !otherHeight(before.panelHeight, now.panelHeight));
   };
   if (stays()) return undefined;
+  // In one column the panel does not scroll itself, so there the page does.
+  const scroll = () => {
+    for (const scroller of [panel, page]) scroller.scrollBy({ top: movedBy(before, measure(parts)), behavior: "instant" });
+    return movedBy(before, measure(parts));
+  };
+  // In one column all else stands above the panel. Where nobody sees it, it may move: only the page is scrolled then,
+  // nothing is kept, and no space is left empty.
+  if (oneColumn && !scroll() && outOfSight(panel.getBoundingClientRect().top, photoEnd())) return undefined;
   const letGo = () => {
     for (const part of [top, foot]) part.style.removeProperty("min-height");
     panel.style.removeProperty("--kept-height");
@@ -42,18 +53,13 @@ function hold(parts: Parts, before: Pressed): (() => void) | undefined {
   };
   // With the height it had the panel keeps its place in the page, and what is new in it is scrolled inside it.
   panel.style.setProperty("--kept-height", `${before.panelHeight}px`);
-  // Where only the panel got taller nothing else has to be kept, and no space is left empty.
-  if (stays()) return letGo;
+  // Beside the photo, where only the panel got taller, nothing else has to be kept, and no space is left empty.
+  if (!oneColumn && stays()) return letGo;
   // First every height as it was: then the scroll bar is there again too, beside which the tools that are on can need
   // a line more. Measured without it, that line would be added to the top part with every change.
   keep(keptHeights(before, before));
   const kept = keep(keptHeights(before, measure(parts)));
   page.scrollTo({ top: before.pageScroll, behavior: "instant" });
-  // In one column the panel does not scroll itself, so there the page does.
-  const scroll = () => {
-    for (const scroller of [panel, page]) scroller.scrollBy({ top: movedBy(before, measure(parts)), behavior: "instant" });
-    return movedBy(before, measure(parts));
-  };
   // Where nothing is left to scroll, the room for it is made: above the choice, or at the end.
   const left = scroll();
   if (left < 0) top.style.minHeight = `${top.getBoundingClientRect().height - left}px`;

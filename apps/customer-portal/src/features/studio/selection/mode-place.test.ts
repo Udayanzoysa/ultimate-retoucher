@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keptHeights, missingRoom, movedBy, otherHeight, otherSize, takenBack, type Place } from "./mode-place.ts";
+import { keptHeights, missingRoom, movedBy, otherHeight, otherSize, outOfSight, takenBack, type Place } from "./mode-place.ts";
 
 /** The panel’s numbers at 1366x640 with Heal open in Standard, on the photo page. */
 const heal: Place = { y: 331, top: 218, tools: 28, below: 253 };
@@ -92,6 +92,26 @@ test("a panel that got taller or shorter has another height, and the photo besid
   assert.equal(otherHeight(523, 523), false);
   // A part of a pixel is no move here either.
   assert.equal(otherHeight(537.9, 538), false);
+});
+
+test("on a phone all else is out of sight as long as the panel starts behind the pinned photo", () => {
+  // At 390x664 with Heal open, at the page’s end: the panel starts at 60, with Premium at 160, and the photo ends at 298.
+  assert.equal(outOfSight(60, 298), true);
+  assert.equal(outOfSight(160, 298), true);
+  assert.equal(outOfSight(298, 298), true);
+  // At 430x820, a little above the page’s end: Premium would bring the tools out from behind the photo.
+  assert.equal(outOfSight(394, 369), false);
+});
+
+test("where no photo is pinned, all else is out of sight as long as the panel starts above the window", () => {
+  // New batch has no photo.
+  assert.equal(outOfSight(-94, 0), true);
+  assert.equal(outOfSight(0, 0), true);
+  assert.equal(outOfSight(71, 0), false);
+  // A phone held sideways, at 667x375: the photo goes with the page, and the versions and the tools stand between it and the panel.
+  assert.equal(outOfSight(-51, -196), true);
+  assert.equal(outOfSight(93, -52), false);
+  assert.equal(outOfSight(245, 100), false);
 });
 
 test("a window that got wider, narrower, higher or lower, or was turned, has another size", () => {

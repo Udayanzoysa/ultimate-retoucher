@@ -24,6 +24,14 @@ export function takenBack(before: number, now: number): boolean {
   return before - now >= 0.5;
 }
 
+/**
+ * In one column all else stands above the panel. Is it out of sight: behind the photo that is pinned at the top of the
+ * window, or above the window where none is pinned? A photo that goes with the page ends above the tools, and so hides nothing.
+ */
+export function outOfSight(panelTop: number, photoEnd: number): boolean {
+  return panelTop <= Math.max(0, photoEnd);
+}
+
 /** Did the panel get another height? The photo beside it stands in the middle of that height, and its versions under it. */
 export function otherHeight(before: number, now: number): boolean {
   return Math.abs(now - before) >= 0.5;
