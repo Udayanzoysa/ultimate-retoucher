@@ -22,13 +22,18 @@ function measure({ panel, top, foot, choice }: Parts): Pressed {
 function hold(parts: Parts, before: Pressed): (() => void) | undefined {
   const { panel, top, foot } = parts;
   const page = document.documentElement;
-  const now = measure(parts);
-  if (!movedBy(before, now)) return undefined;
-  const kept = keptHeights(before, now);
-  top.style.minHeight = `${kept.top}px`;
-  foot.style.minHeight = `${kept.foot}px`;
+  if (!movedBy(before, measure(parts))) return undefined;
+  const keep = (heights: ReturnType<typeof keptHeights>) => {
+    top.style.minHeight = `${heights.top}px`;
+    foot.style.minHeight = `${heights.foot}px`;
+    return heights;
+  };
   // With the height it had the panel keeps its place in the page, and what is new in it is scrolled inside it.
   panel.style.setProperty("--kept-height", `${before.panelHeight}px`);
+  // First every height as it was: then the scroll bar is there again too, beside which the tools that are on can need
+  // a line more. Measured without it, that line would be added to the top part with every change.
+  keep(keptHeights(before, before));
+  const kept = keep(keptHeights(before, measure(parts)));
   page.scrollTo({ top: before.pageScroll, behavior: "instant" });
   // In one column the panel does not scroll itself, so there the page does.
   const scroll = () => {

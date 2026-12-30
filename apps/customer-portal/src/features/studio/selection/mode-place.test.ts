@@ -18,6 +18,10 @@ test("a part of a pixel is no move, so nothing is kept or scrolled for it", () =
   assert.equal(movedBy(heal, place({ y: 331.6 })) > 0, true);
 });
 
+test("a place held against itself gives the heights it has", () => {
+  assert.deepEqual(keptHeights(heal, heal), { top: heal.top, foot: heal.tools + heal.below });
+});
+
 test("a top part that got shorter keeps the height it had", () => {
   assert.deepEqual(keptHeights(heal, place({ y: 273, top: 160 })), { top: 218, foot: 281 });
 });
