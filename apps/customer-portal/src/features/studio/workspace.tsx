@@ -1124,7 +1124,7 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
                 ? <>{retouchResult}{retouchWaiting && <p className={styles.toolMessage} role="status">{retouchWaiting}</p>}</>
                 : <SelectionSection capabilities={capabilities.data} failed={capabilities.isError} onRetry={() => void capabilities.refetch()}
                   draft={shownDraft} disabled={upload.isPending || editingBlocked} rawPhoto={Boolean(rawPhoto)}
-                  openTool={openTool} onOpenTool={setOpenTool}
+                  openTool={openTool} onOpenTool={setOpenTool} keepResult={Boolean(retouchJob && retouchJob.status !== "completed")}
                   onChange={(next) => {
                     setSelectionDraft(next);
                     retouch.clearProblem();

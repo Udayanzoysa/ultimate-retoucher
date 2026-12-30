@@ -33,7 +33,7 @@ export function ToolClose({ name, onClose }: { name: string; onClose: () => void
  */
 export function SelectionSection({
   mode = "photo", capabilities, failed, onRetry, draft: made, onChange, disabled, rawPhoto = false, note, blocked, pricing, problem, onReview,
-  openTool, onOpenTool, children,
+  openTool, onOpenTool, keepResult = false, children,
 }: {
   /** `batch`: the tools are for many photos, with no photo on the page. */
   mode?: SelectionMode;
@@ -56,7 +56,9 @@ export function SelectionSection({
   /** The tool whose settings are asked for. One the chosen processing mode cannot run is not shown: the overview is. */
   openTool: string | null;
   onOpenTool: (id: string | null) => void;
-  /** How the job on screen ended or stands; shown in the overview. */
+  /** The children say something that must not be missed: with a tool open they stand first in the part below its settings. */
+  keepResult?: boolean;
+  /** How the job on screen ended or stands; shown in the overview, and with a tool open only by `keepResult`. */
   children?: ReactNode;
 }) {
   const top = useRef<HTMLDivElement>(null);
@@ -125,9 +127,11 @@ export function SelectionSection({
         <div className={s.top}>
           {children}
           <p className={p.description}>Choose a tool to open its settings.</p>
+          {hiddenToolNotes(capabilities, draft, mode).map((line) => <p key={line} className={p.description}>{line}</p>)}
         </div>
       )}
       <div className={s.foot}>
+        {tool && keepResult && children}
         <p className={s.onLine} role="status">{onCountLine(chips.length)}</p>
         {chips.length > 0 && <ul className={s.onList} aria-label="Tools on">
           {chips.map((chip) => (
@@ -144,7 +148,6 @@ export function SelectionSection({
         <ProcessingChoice label={children ? "Processing for the next edit" : "Processing"} value={draft.engine} disabled={disabled}
           options={modeOptions({ capabilities, cloudAllowed, cloudReason })}
           onChange={(engine) => onChange(setEngine(draft, capabilities, engine))} />
-        {hiddenToolNotes(capabilities, draft, mode).map((line) => <p key={line} className={p.description}>{line}</p>)}
         <p className={p.description}>No live preview for several tools together: you get the finished {mode === "batch" ? "photos" : "photo"}.</p>
         {note && <p className={p.description}>{note}</p>}
         {blocked && <p className={styles.toolMessage}>{blocked}</p>}
