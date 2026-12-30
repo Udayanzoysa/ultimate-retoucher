@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keptHeights, missingRoom, movedBy, otherSize, takenBack, type Place } from "./mode-place.ts";
+import { keptHeights, missingRoom, movedBy, otherHeight, otherSize, takenBack, type Place } from "./mode-place.ts";
 
 /** The panel’s numbers at 1366x640 with Heal open in Standard, on the photo page. */
 const heal: Place = { y: 331, top: 218, tools: 28, below: 253 };
@@ -82,6 +82,16 @@ test("a page that got shorter than it was scrolled: the browser took its scroll 
 test("a page that is scrolled further than before was not taken back", () => {
   // Some browsers scroll along by themselves when something above gets taller, and then nothing has to be put back.
   assert.equal(takenBack(305, 405), false);
+});
+
+test("a panel that got taller or shorter has another height, and the photo beside it would move with it", () => {
+  // At 1280x600 with Heal open: it was held at the 523 of Premium, and Standard takes all there is.
+  assert.equal(otherHeight(523, 600), true);
+  // At 1024x600: the line that said why no price came is gone with the change.
+  assert.equal(otherHeight(596.3, 537.9), true);
+  assert.equal(otherHeight(523, 523), false);
+  // A part of a pixel is no move here either.
+  assert.equal(otherHeight(537.9, 538), false);
 });
 
 test("a window that got wider, narrower, higher or lower, or was turned, has another size", () => {

@@ -24,6 +24,11 @@ export function takenBack(before: number, now: number): boolean {
   return before - now >= 0.5;
 }
 
+/** Did the panel get another height? The photo beside it stands in the middle of that height, and its versions under it. */
+export function otherHeight(before: number, now: number): boolean {
+  return Math.abs(now - before) >= 0.5;
+}
+
 /** The least heights of the part on top and of the foot: neither the way to the choice nor what is below it gets shorter. */
 export function keptHeights(before: Place, now: Place): { top: number; foot: number } {
   return { top: Math.max(0, before.top + before.tools - now.tools), foot: now.tools + before.below };

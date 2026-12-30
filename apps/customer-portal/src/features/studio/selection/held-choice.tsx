@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { ProcessingChoice } from "../engine/processing-choice";
-import { keptHeights, missingRoom, movedBy, otherSize, takenBack, type Place, type Size } from "./mode-place";
+import { keptHeights, missingRoom, movedBy, otherHeight, otherSize, takenBack, type Place, type Size } from "./mode-place";
 
 type Parts = { panel: HTMLElement; top: HTMLElement; foot: HTMLElement; choice: HTMLElement };
 
@@ -24,8 +24,17 @@ const layoutSize = (): Size => ({ width: document.documentElement.clientWidth, h
 function hold(parts: Parts, before: Pressed): (() => void) | undefined {
   const { panel, top, foot } = parts;
   const page = document.documentElement;
-  const now = measure(parts);
-  if (!movedBy(before, now) && !takenBack(before.pageScroll, now.pageScroll)) return undefined;
+  // In one column the panel’s height moves nothing outside it.
+  const oneColumn = getComputedStyle(panel).overflowY === "visible";
+  const stays = () => {
+    const now = measure(parts);
+    return !movedBy(before, now) && !takenBack(before.pageScroll, now.pageScroll) && (oneColumn || !otherHeight(before.panelHeight, now.panelHeight));
+  };
+  if (stays()) return undefined;
+  const letGo = () => {
+    for (const part of [top, foot]) part.style.removeProperty("min-height");
+    panel.style.removeProperty("--kept-height");
+  };
   const keep = (heights: ReturnType<typeof keptHeights>) => {
     top.style.minHeight = `${heights.top}px`;
     foot.style.minHeight = `${heights.foot}px`;
@@ -33,6 +42,8 @@ function hold(parts: Parts, before: Pressed): (() => void) | undefined {
   };
   // With the height it had the panel keeps its place in the page, and what is new in it is scrolled inside it.
   panel.style.setProperty("--kept-height", `${before.panelHeight}px`);
+  // Where only the panel got taller nothing else has to be kept, and no space is left empty.
+  if (stays()) return letGo;
   // First every height as it was: then the scroll bar is there again too, beside which the tools that are on can need
   // a line more. Measured without it, that line would be added to the top part with every change.
   keep(keptHeights(before, before));
@@ -47,14 +58,11 @@ function hold(parts: Parts, before: Pressed): (() => void) | undefined {
   const left = scroll();
   if (left < 0) top.style.minHeight = `${top.getBoundingClientRect().height - left}px`;
   if (left > 0) {
-    const room = getComputedStyle(panel).overflowY === "visible" ? missingRoom(left, page.clientHeight, panel.getBoundingClientRect().bottom) : left;
+    const room = oneColumn ? missingRoom(left, page.clientHeight, panel.getBoundingClientRect().bottom) : left;
     foot.style.minHeight = `${kept.foot + room}px`;
     scroll();
   }
-  return () => {
-    for (const part of [top, foot]) part.style.removeProperty("min-height");
-    panel.style.removeProperty("--kept-height");
-  };
+  return letGo;
 }
 
 /**
