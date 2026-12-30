@@ -156,3 +156,31 @@ test("the Retouch panel does not show the Premium disclosure before the customer
 test("the tool rail cannot change the draft", () => {
   assert.doesNotMatch(read("features/studio/rail/tool-rail.tsx"), /\b(toggleTool|setValue|setEngine|resetTool|selectionRequest)\b/);
 });
+
+test("the Premium disclosure is shown only where the customer confirms", () => {
+  const named = sourceFiles(srcDir).map((file) => relative(srcDir, file).replaceAll("\\", "/"))
+    .filter((path) => /\b(engineLine|premiumDisclosure|premiumProcessor)\b/.test(read(path))).sort();
+  assert.deepEqual(named, [
+    "features/studio/engine/capabilities.ts", "features/studio/selection/quote-dialog.tsx",
+    "features/studio/selection/selection-words.ts", "features/studio/workspace.tsx",
+  ]);
+  const single = read("features/studio/workspace.tsx");
+  assert.equal(count(single, /\{premiumDisclosure\}/g), 1);
+  assert.ok(single.indexOf("{premiumDisclosure}") < single.indexOf("Send and process"), "the single-tool dialog discloses above its button");
+  const quote = read("features/studio/selection/quote-dialog.tsx");
+  const disclosed = quote.indexOf("{engineLine(quote.engine)}");
+  assert.ok(disclosed > -1 && disclosed < quote.indexOf("Send and start"), "the quote dialog discloses above its button");
+});
+
+test("the toolbar shows how the result on screen was processed, not the mode chosen for the next edit", () => {
+  assert.match(read("features/studio/workspace.tsx"), /mode: jobMode\(job\)/);
+  assert.doesNotMatch(read("features/studio/toolbar/studio-toolbar.tsx"), /selection\/draft|engine\/(capabilities|mode-options|engine-choice|processing-choice)/);
+});
+
+test("the live preview keeps its four places on the page", () => {
+  const single = read("features/studio/workspace.tsx");
+  for (const text of ["ref={setHeadSlot}", "ref={setControlsSlot}", "ref={setActionsSlot}", "slotRef={setViewBarSlot}",
+    "slots={{ head: headSlot, controls: controlsSlot, actions: actionsSlot, viewBar: viewBarSlot }}"]) {
+    assert.ok(single.includes(text), text);
+  }
+});

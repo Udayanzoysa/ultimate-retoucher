@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { newIdempotencyKey } from "@founders/api-client";
 import {
-  ArrowDownToLine, ArrowLeft, ChevronDown, Coins, ImagePlus, Layers, LoaderCircle, Sparkles, X,
+  ArrowLeft, ChevronDown, Coins, ImagePlus, Layers, LoaderCircle, Sparkles, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -59,7 +59,8 @@ import { SelectionSection, ToolClose } from "./selection/selection-section";
 import { jobMode, priceNote } from "./selection/selection-words";
 import { usePhotoRetouch } from "./selection/use-photo-retouch";
 import { SpotHeal } from "./spot-heal";
-import { ViewSwitch } from "./view-switch";
+import { StudioToolbar } from "./toolbar/studio-toolbar";
+import { downloadBlocked } from "./toolbar/toolbar-words";
 import p from "./panel/panel.module.css";
 import styles from "./studio.module.css";
 
@@ -827,7 +828,6 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
           submit.reset();
         }} />}
       {cloudOffered && !provider && <p className={styles.toolMessage}>This tool runs with Premium. Choose it above to continue.</p>}
-      {provider === "retouch4me" && <p className={styles.disclosure}>{premiumDisclosure}</p>}
       {operation.requiresReference && (
         <div className={styles.reference}>
           <span>Reference image</span>
@@ -1020,15 +1020,18 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
               <button type="button" className={styles.iconButton} title="Replace photo" aria-label="Replace photo" disabled={upload.isPending || editingBlocked} onClick={() => fileInput.current?.click()}><ImagePlus size={18} /></button>
             </>
           )}
-          {output?.downloadUrl && !previewing && !spotEditing && !retouchEditing ? <a className={styles.primaryButton} href={output.downloadUrl} download><ArrowDownToLine size={16} aria-hidden="true" /><span>Download</span></a>
-            : <button type="button" className={styles.secondaryButton} aria-label="Download result" title={previewing ? "Apply adjustments before downloading" : undefined} disabled><ArrowDownToLine size={16} aria-hidden="true" /><span>Download</span></button>}
         </div>
       </header>
 
       <div className={styles.workspaceGrid}>
         <div className={styles.center}>
           <div className={styles.stageArea} data-sticky={Boolean(source) && !spotEditing}>
-          <div className={styles.viewBar}><span className={styles.viewLabel}>{developing ? SECTION_WORDS.developing : viewLabel}</span>{shownProfile === "neutral" && <span className={styles.modeTag}>{SECTION_WORDS.neutral}</span>}<div ref={setViewBarSlot} className={styles.viewTools} />{comparable && <ViewSwitch mode={compareMode} onChange={setCompareMode} {...(rawPhoto ? { originalLabel: SECTION_WORDS.cameraJpeg } : {})} />}{versionShown && job && <span className={styles.viewJob}><span className={styles.modeTag} title="How this edit was processed"><span className={styles.srOnly}>Processed with </span>{jobMode(job)}</span><JobStatusBadge status={job.status} /></span>}</div>
+          <StudioToolbar label={developing ? SECTION_WORDS.developing : viewLabel} busy={developing}
+            tag={shownProfile === "neutral" ? SECTION_WORDS.neutral : undefined} slotRef={setViewBarSlot}
+            view={comparable ? { mode: compareMode, cameraJpeg: Boolean(rawPhoto), onChange: setCompareMode } : null}
+            job={versionShown && job ? { mode: jobMode(job), status: job.status } : null}
+            download={output?.downloadUrl && versionShown ? { href: output.downloadUrl }
+              : { blocked: downloadBlocked({ hasResult: Boolean(output?.downloadUrl), previewing, editing: spotEditing || retouchEditing }) }} />
           <div className={styles.canvas}>
             {active.isError && !opened ? (
               <div role="alert" className={styles.centerNotice}>
