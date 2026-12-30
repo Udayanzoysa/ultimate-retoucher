@@ -9,7 +9,7 @@ import { Tip } from "../rail/tip";
 import tips from "../rail/tips.module.css";
 import { useRoving } from "../rail/use-roving";
 import styles from "../studio.module.css";
-import { downloadWords, viewWords, type ViewKey } from "./toolbar-words";
+import { downloadWords, pressedView, toolbarKeys, viewWords, type ViewKey } from "./toolbar-words";
 import t from "./toolbar.module.css";
 
 /** The views of a finished edit. Compare starts with the divider. */
@@ -25,17 +25,12 @@ const layouts = [
   { key: "side", Icon: Columns2 },
 ] as const;
 
-/** The view button that is pressed for what the stage shows. */
-function pressedView(mode: CompareMode) {
-  return mode === "slider" || mode === "side" ? "compare" : mode;
-}
-
 /**
  * The strip above the photo: what the stage shows, the view of a finished edit, how that edit was processed, and its
  * download. It is told about the version on screen only, never about the choices for the next edit.
  */
 export function StudioToolbar({ label, busy = false, tag, slotRef, view, job, download }: {
-  /** What the stage shows ("Result", "Live preview", "Developing…"). */
+  /** What the stage shows: for a finished edit its name ("Retouch"), else for example "Live preview" or "Developing…". */
   label: string;
   /** The label is news ("Developing…"): it stays in view in a narrow bar. */
   busy?: boolean;
@@ -54,8 +49,7 @@ export function StudioToolbar({ label, busy = false, tag, slotRef, view, job, do
   const words = viewWords(Boolean(view?.cameraJpeg));
   const pressed = view && pressedView(view.mode);
   const comparing = pressed === "compare";
-  const keys: ViewKey[] = view ? [...views, ...(comparing ? layouts : [])].map(({ key }) => key) : [];
-  const { stop, onKeyDown, onFocus } = useRoving(keys, pressed, "horizontal");
+  const { stop, onKeyDown, onFocus } = useRoving(toolbarKeys(view && view.mode), pressed, "horizontal");
   const ready = "href" in download;
 
   return (

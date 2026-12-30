@@ -2,15 +2,12 @@
 
 import { LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { Fragment } from "react";
-import { railKey, type RailPick } from "./rail-state";
+import { railKey, type RailEntry, type RailPick } from "./rail-state";
 import r from "./rail.module.css";
 import { Tip } from "./tip";
 import { ToolIcon } from "./tool-icons";
 import { useNarrow } from "./use-narrow";
 import { useRoving } from "./use-roving";
-
-/** `on`: the tool is switched on. `disabled`: it takes the focus and shows its tip, and a press does nothing. `gap`: a line stands before it. */
-export type RailEntry = { pick: RailPick; name: string; on?: boolean; disabled?: boolean; gap?: boolean };
 
 function EntryIcon({ pick }: { pick: RailPick }) {
   if (pick.kind === "view" && pick.id === "more") return <LayoutGrid size={21} strokeWidth={1.5} aria-hidden="true" />;

@@ -44,8 +44,8 @@ import { PanelSection } from "./panel/panel-section";
 import { brushEditorName, viewBarLabel } from "./panel/view-bar-label";
 import { costWords, orderTools } from "./panel/sections";
 import { StudioPanel } from "./panel/studio-panel";
-import { activeKey, panelView, pickRail, railTools, shownTool, type RailPick } from "./rail/rail-state";
-import { ToolRail, type RailEntry } from "./rail/tool-rail";
+import { activeKey, panelView, pickRail, railEntries, railTools, shownTool, type RailPick } from "./rail/rail-state";
+import { ToolRail } from "./rail/tool-rail";
 import { RetouchPanel } from "./retouch/retouch-panel";
 import { applyParams, retouchStep } from "./retouch/steps";
 import { retouchTools, savesMask } from "./retouch/tools";
@@ -60,7 +60,7 @@ import { jobMode, priceNote } from "./selection/selection-words";
 import { usePhotoRetouch } from "./selection/use-photo-retouch";
 import { SpotHeal } from "./spot-heal";
 import { StudioToolbar } from "./toolbar/studio-toolbar";
-import { downloadBlocked } from "./toolbar/toolbar-words";
+import { downloadLink } from "./toolbar/toolbar-words";
 import p from "./panel/panel.module.css";
 import styles from "./studio.module.css";
 
@@ -961,24 +961,11 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
   const tools = selectionOperation && capabilities.data && shownDraft ? railTools(capabilities.data, shownDraft) : [];
   const openId = shown === "retouch" && !retouchWaiting ? shownTool(openTool, tools) : null;
   const openName = jobUnknown ? undefined : tools.find((tool) => tool.id === openId)?.name;
-  const railBlocked = upload.isPending || editingBlocked;
-  const railEntries: RailEntry[] = [];
-  if (!jobUnknown) {
-    if (rawPhoto) railEntries.push({ pick: { kind: "view", id: "raw" }, name: viewNames.raw, disabled: upload.isPending });
-    // While a photo uploads or an edit runs, a tool opens only from Retouch or on a Retouch job’s page. A Camera RAW
-    // photo’s tools also wait for its development.
-    const toolsBlocked = Boolean(retouchWaiting) || (railBlocked && shown !== "retouch" && !retouchJob);
-    for (const tool of tools) railEntries.push({ pick: { kind: "tool", id: tool.id }, name: tool.name, on: tool.on, disabled: toolsBlocked });
-    if (operations.length) {
-      railEntries.push({ pick: { kind: "view", id: "more" }, name: viewNames.more, gap: true, disabled: railBlocked && shown !== "more" && !toolInUse });
-    }
-    if (source) {
-      railEntries.push({
-        pick: { kind: "view", id: "adjust" }, name: viewNames.adjust, gap: !operations.length,
-        disabled: railBlocked && section !== "adjust" && !manualJob,
-      });
-    }
-  }
+  const entries = railEntries({
+    jobUnknown, raw: Boolean(rawPhoto), tools, singles: offered.more, photo: Boolean(source),
+    uploading: upload.isPending, editing: editingBlocked, waiting: Boolean(retouchWaiting), view: shown, section,
+    retouchJob: Boolean(retouchJob), manualJob, singleTool: Boolean(toolInUse), names: viewNames,
+  });
 
   function pickPanel(pick: RailPick) {
     const change = pickRail({ section, listed, openTool }, pick, offered);
@@ -1030,8 +1017,7 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
             tag={shownProfile === "neutral" ? SECTION_WORDS.neutral : undefined} slotRef={setViewBarSlot}
             view={comparable ? { mode: compareMode, cameraJpeg: Boolean(rawPhoto), onChange: setCompareMode } : null}
             job={versionShown && job ? { mode: jobMode(job), status: job.status } : null}
-            download={output?.downloadUrl && versionShown ? { href: output.downloadUrl }
-              : { blocked: downloadBlocked({ hasResult: Boolean(output?.downloadUrl), previewing, editing: spotEditing || retouchEditing }) }} />
+            download={downloadLink({ href: output?.downloadUrl, previewing, editing: spotEditing || retouchEditing })} />
           <div className={styles.canvas}>
             {active.isError && !opened ? (
               <div role="alert" className={styles.centerNotice}>
@@ -1112,7 +1098,7 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
             )}
           </div>
         </div>
-        <ToolRail id={railId} entries={railEntries} active={jobUnknown ? null : activeKey(shown, openId)} controls={panelId} onPick={pickPanel} />
+        <ToolRail id={railId} entries={entries} active={jobUnknown ? null : activeKey(shown, openId)} controls={panelId} onPick={pickPanel} />
         <StudioPanel id={panelId} title={jobUnknown || shown === "retouch" ? openName ?? "Retouch" : viewNames[shown]}
           titleEnd={openName ? <ToolClose name={openName} onClose={closeOpenTool} /> : undefined}
           loading={catalog.isPending || loadingJob} failure={catalog.isError}

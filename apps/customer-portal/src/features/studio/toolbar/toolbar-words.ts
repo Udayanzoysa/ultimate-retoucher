@@ -1,4 +1,5 @@
 import { SECTION_WORDS } from "../camera-raw/recipe.ts";
+import type { CompareMode } from "../compare-canvas.tsx";
 
 /** The toolbar’s view buttons: the three views, and the two layouts of Compare. */
 export type ViewKey = "original" | "result" | "compare" | "slider" | "side";
@@ -17,12 +18,26 @@ export function viewWords(cameraJpeg: boolean): ViewWords {
   };
 }
 
+/** The view button that is pressed for what the stage shows. */
+export function pressedView(mode: CompareMode): "original" | "result" | "compare" {
+  return mode === "slider" || mode === "side" ? "compare" : mode;
+}
+
+/** The buttons the arrow keys move through: the two layouts only while comparing, and none without a view to choose. */
+export function toolbarKeys(mode: CompareMode | null): ViewKey[] {
+  if (mode === null) return [];
+  return ["original", "result", "compare", ...(pressedView(mode) === "compare" ? ["slider", "side"] as const : [])];
+}
+
 /** Download shows the short word; the full name is what is said, and its tip. */
 export const downloadWords = { text: "Download", name: "Download result" } as const;
 
-/** Why Download cannot be used yet. An open tool is named only when closing it would leave a result to download. */
-export function downloadBlocked(state: { hasResult: boolean; previewing: boolean; editing: boolean }): string {
-  if (state.previewing) return "Apply adjustments before downloading";
-  if (state.hasResult && state.editing) return "Apply or close the open tool before downloading";
-  return "No result to download yet";
+/**
+ * The result’s link, or why Download cannot be used yet: it needs a result, and a version on screen, not a preview or an
+ * open tool. An open tool is named only when closing it would leave a result to download.
+ */
+export function downloadLink({ href, previewing, editing }: { href?: string | null; previewing: boolean; editing: boolean }): { href: string } | { blocked: string } {
+  if (previewing) return { blocked: "Apply adjustments before downloading" };
+  if (!href) return { blocked: "No result to download yet" };
+  return editing ? { blocked: "Apply or close the open tool before downloading" } : { href };
 }

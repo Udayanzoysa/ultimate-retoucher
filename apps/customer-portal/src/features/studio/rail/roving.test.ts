@@ -39,6 +39,8 @@ test("other keys, held modifier keys and an empty set are left alone", () => {
 test("from an item that is not in the set, forward goes to the first and back to the last", () => {
   assert.equal(rovingTarget(press("ArrowRight"), -1, 3, "horizontal"), 0);
   assert.equal(rovingTarget(press("ArrowLeft"), -1, 3, "horizontal"), 2);
+  assert.equal(rovingTarget(press("ArrowRight"), 5, 3, "horizontal"), 0);
+  assert.equal(rovingTarget(press("ArrowLeft"), 5, 3, "horizontal"), 2);
 });
 
 test("the one Tab stop is the last focused item, else the active one, else the first", () => {

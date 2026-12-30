@@ -5,8 +5,8 @@ import { clickHead, type Section } from "../panel/open-section.ts";
 import { emptyDraft, selectionRequest, setEngine, setValue, toggleTool, type Draft } from "../selection/draft.ts";
 import { pro } from "../selection/fixtures/capabilities.ts";
 import {
-  activeKey, atDefaults, hiddenToolNotes, onCountLine, panelView, pickRail, railKey, railTools, resetTool, shownTool, toolsOn,
-  type RailState,
+  activeKey, atDefaults, hiddenToolNotes, onCountLine, panelView, pickRail, railEntries, railKey, railTools, resetTool, shownTool, toolsOn,
+  type RailPage,
 } from "./rail-state.ts";
 
 const tick = (engine: EngineId, ...ids: string[]): Draft => ids.reduce(toggleTool, setEngine(emptyDraft(pro), pro, engine));
@@ -97,6 +97,73 @@ test("the rail offers only the tools the chosen mode runs", () => {
   assert.deepEqual(railTools(pro, tick("local", "skinTone")).filter((entry) => entry.on), [{ id: "skinTone", name: tool("skinTone").name, on: true }]);
 });
 
+// The page of a finished Retouch job on a JPEG photo, with two tools and the single tools.
+const page: RailPage = {
+  jobUnknown: false, raw: false, tools: [{ id: "heal", name: "Heal", on: true }, { id: "volume", name: "Volume", on: false }], singles: true, photo: true,
+  uploading: false, editing: false, waiting: false, view: "retouch", section: "retouch", retouchJob: true, manualJob: false, singleTool: false,
+  names: { raw: "Camera RAW", more: "More tools", adjust: "Adjust" },
+};
+/** The rail as one line: `|` before an entry with a separator, an entry in brackets when it is blocked. */
+const drawn = (change: Partial<RailPage>) => railEntries({ ...page, ...change })
+  .map(({ name, gap, disabled }) => `${gap ? "| " : ""}${disabled ? `(${name})` : name}`).join(" ");
+
+test("the rail is empty while the page's job is not known", () => {
+  assert.deepEqual(railEntries({ ...page, jobUnknown: true, raw: true }), []);
+});
+
+test("the rail holds the tools, then More tools and Adjust behind a separator", () => {
+  assert.deepEqual(railEntries(page), [
+    { pick: { kind: "tool", id: "heal" }, name: "Heal", on: true, disabled: false },
+    { pick: { kind: "tool", id: "volume" }, name: "Volume", on: false, disabled: false },
+    { pick: { kind: "view", id: "more" }, name: "More tools", gap: true, disabled: false },
+    { pick: { kind: "view", id: "adjust" }, name: "Adjust", gap: false, disabled: false },
+  ]);
+});
+
+test("Camera RAW comes first, and only for a RAW photo", () => {
+  assert.equal(drawn({ raw: true }), "Camera RAW Heal Volume | More tools Adjust");
+  assert.equal(drawn({ raw: false }), "Heal Volume | More tools Adjust");
+});
+
+test("without a photo the rail has no Adjust", () => {
+  assert.equal(drawn({ photo: false, retouchJob: false }), "Heal Volume | More tools");
+});
+
+test("the separator stands before Adjust only when there are no single tools", () => {
+  assert.equal(drawn({ singles: false }), "Heal Volume | Adjust");
+  assert.equal(drawn({ singles: false, tools: [] }), "| Adjust");
+  assert.equal(drawn({ tools: [] }), "| More tools Adjust");
+});
+
+test("while an edit runs, a Retouch job's page still opens its tools, from any view", () => {
+  const running = { editing: true, raw: true };
+  assert.equal(drawn(running), "Camera RAW Heal Volume | (More tools) (Adjust)");
+  assert.equal(drawn({ ...running, view: "more", section: null }), "Camera RAW Heal Volume | More tools (Adjust)");
+  assert.equal(drawn({ ...running, view: "adjust", section: "adjust" }), "Camera RAW Heal Volume | (More tools) Adjust");
+});
+
+test("while an edit runs elsewhere, only the view on screen and the job's own view open", () => {
+  const running = { editing: true, raw: true, retouchJob: false };
+  assert.equal(drawn(running), "Camera RAW Heal Volume | (More tools) (Adjust)");
+  assert.equal(drawn({ ...running, view: "raw", section: "raw" }), "Camera RAW (Heal) (Volume) | (More tools) (Adjust)");
+  assert.equal(drawn({ ...running, view: "more", section: "tool", singleTool: true }), "Camera RAW (Heal) (Volume) | More tools (Adjust)");
+  assert.equal(drawn({ ...running, view: "raw", section: "raw", singleTool: true }), "Camera RAW (Heal) (Volume) | More tools (Adjust)");
+  assert.equal(drawn({ ...running, view: "adjust", section: "adjust", manualJob: true }), "Camera RAW (Heal) (Volume) | (More tools) Adjust");
+  assert.equal(drawn({ ...running, view: "raw", section: "raw", manualJob: true }), "Camera RAW (Heal) (Volume) | (More tools) Adjust");
+});
+
+test("a photo that uploads blocks the same, and Camera RAW too", () => {
+  const uploading = { uploading: true, raw: true, retouchJob: false };
+  assert.equal(drawn(uploading), "(Camera RAW) Heal Volume | (More tools) (Adjust)");
+  assert.equal(drawn({ ...uploading, view: "adjust", section: "adjust" }), "(Camera RAW) (Heal) (Volume) | (More tools) Adjust");
+  assert.equal(drawn({ ...uploading, view: "adjust", section: "adjust", retouchJob: true }), "(Camera RAW) Heal Volume | (More tools) Adjust");
+});
+
+test("the tools wait for a RAW photo's development, on every page", () => {
+  assert.equal(drawn({ waiting: true, raw: true }), "Camera RAW (Heal) (Volume) | More tools Adjust");
+  assert.equal(drawn({ waiting: true, raw: true, retouchJob: false, view: "raw", section: "raw" }), "Camera RAW (Heal) (Volume) | More tools Adjust");
+});
+
 test("a tool only the other mode runs leaves the rail and its panel when the mode changes", () => {
   const premium = setValue(tick("retouch4me", "mattifier", "dodgeBurn", "fabric"), "dodgeBurn", "amount", 150);
   const standard = setEngine(premium, pro, "local");
@@ -160,6 +227,12 @@ test("a tool without settings has no amount to show", () => {
   const draft = toggleTool(emptyDraft(capabilities), "plain");
   assert.deepEqual(toolsOn(capabilities, draft), [{ id: "plain", name: "Plain", label: null, amount: null }]);
   assert.equal(atDefaults(draft, plain), true);
+});
+
+test("a value the draft lacks counts as its default", () => {
+  const draft: Draft = { engine: "local", tools: { heal: { on: true, values: {} } } };
+  assert.deepEqual(toolsOn(pro, draft), [{ id: "heal", name: tool("heal").name, label: "Amount", amount: 100 }]);
+  assert.equal(atDefaults(draft, tool("heal")), true);
 });
 
 test("the count line says how many tools are on", () => {

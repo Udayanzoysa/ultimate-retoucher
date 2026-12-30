@@ -9,7 +9,8 @@ export type PanelView = "retouch" | "raw" | "more" | "adjust";
 export type RailPick = { kind: "tool"; id: string } | { kind: "view"; id: "raw" | "more" | "adjust" };
 
 /**
- * `listed`: More tools was picked, so the single tools are listed while no section is open.
+ * `listed`: the single tools are listed while no section is open (More tools was picked, or the page opened on a single
+ * tool’s job).
  * `openTool`: the rail tool whose settings Retouch shows; it is remembered while another view is on screen.
  */
 export type RailState = { section: Section; listed: boolean; openTool: string | null };
@@ -22,6 +23,36 @@ export type Offered = { retouch: boolean; more: boolean };
 
 /** A retouch tool in the rail. `on`: it is switched on in the draft. */
 export type RailTool = { id: string; name: string; on: boolean };
+
+/** `on`: the tool is switched on. `disabled`: it takes the focus and shows its tip, and a press does nothing. `gap`: a line stands before it. */
+export type RailEntry = { pick: RailPick; name: string; on?: boolean; disabled?: boolean; gap?: boolean };
+
+/** What the photo page’s rail depends on. */
+export type RailPage = {
+  /** The page’s job is not loaded yet, or couldn’t load. */
+  jobUnknown: boolean;
+  /** The photo is a Camera RAW photo. */
+  raw: boolean;
+  tools: readonly RailTool[];
+  /** The page has single tools. */
+  singles: boolean;
+  /** There is a photo. */
+  photo: boolean;
+  uploading: boolean;
+  /** An edit is running or on its way. */
+  editing: boolean;
+  /** The tools wait for the Camera RAW photo’s development. */
+  waiting: boolean;
+  /** The view the panel shows, and the section it was asked for. */
+  view: PanelView;
+  section: Section;
+  /** The job on screen: one of several tools, or one of Adjust. `singleTool`: a single tool is chosen, or it made the job. */
+  retouchJob: boolean;
+  manualJob: boolean;
+  singleTool: boolean;
+  /** The other views’ names. */
+  names: Readonly<Record<"raw" | "more" | "adjust", string>>;
+};
 
 /** A tool that is on, with its main amount: its first control’s label and value, both null for a tool without controls. */
 export type ToolOn = { id: string; name: string; label: string | null; amount: number | null };
@@ -60,6 +91,30 @@ export function pickRail(state: RailState, pick: RailPick, offered: Offered): Ra
   // Camera RAW and Adjust keep the rule of a section head: picked again they close, and they close a single tool in use.
   const { section, closeTool } = clickHead(state.section, { head: pick.id }, false);
   return { section, listed: false, openTool: state.openTool, closeTool };
+}
+
+/**
+ * The photo page’s rail: Camera RAW, the tools, then More tools and Adjust. While a photo uploads or an edit runs, the
+ * entry whose view is shown, or whose job is on screen, still opens; every other one is blocked.
+ */
+export function railEntries(page: RailPage): RailEntry[] {
+  if (page.jobUnknown) return [];
+  const blocked = page.uploading || page.editing;
+  const toolsBlocked = page.waiting || (blocked && page.view !== "retouch" && !page.retouchJob);
+  const entries: RailEntry[] = [];
+  // Camera RAW takes the next change while the last one develops, so only an upload blocks it.
+  if (page.raw) entries.push({ pick: { kind: "view", id: "raw" }, name: page.names.raw, disabled: page.uploading });
+  for (const { id, name, on } of page.tools) entries.push({ pick: { kind: "tool", id }, name, on, disabled: toolsBlocked });
+  if (page.singles) {
+    entries.push({ pick: { kind: "view", id: "more" }, name: page.names.more, gap: true, disabled: blocked && page.view !== "more" && !page.singleTool });
+  }
+  if (page.photo) {
+    entries.push({
+      pick: { kind: "view", id: "adjust" }, name: page.names.adjust, gap: !page.singles,
+      disabled: blocked && page.section !== "adjust" && !page.manualJob,
+    });
+  }
+  return entries;
 }
 
 /** `railKey` of the entry whose panel is shown; null while Retouch shows its overview. */
