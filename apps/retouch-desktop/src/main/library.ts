@@ -747,19 +747,20 @@ export class Library {
 
   /**
    * Makes failed and stopped items wait again, in one transaction, and forgets what their last run left on the row but
-   * for `attempts` and `remote`. A row with a job on the server is marked as tried again (`remote.retry`), and none is any
-   * longer to be cancelled there. Returns the ids that changed: an item that is not failed or stopped any more is left alone.
+   * for `attempts` and `remote`. A row with a job on the server is marked as tried again (`remote.retry`), but not with
+   * `sameJob`: then a job that has failed meanwhile is not replaced by a new one. None is any longer to be cancelled
+   * there. Returns the ids that changed: an item that is not failed or stopped any more is left alone.
    */
-  requeueExports(ids: string[]): string[] {
+  requeueExports(ids: string[], sameJob = false): string[] {
     return this.transaction(() => {
       const update = this.db.prepare(
         `UPDATE export SET status = 'waiting', message = NULL, part_path = NULL, target_path = NULL, sha256 = NULL,
                 started_at = NULL, finished_at = NULL,
-                remote = CASE WHEN json_extract(remote, '$.jobId') IS NULL THEN json_remove(remote, '$.cancel')
+                remote = CASE WHEN ? OR json_extract(remote, '$.jobId') IS NULL THEN json_remove(remote, '$.cancel', '$.retry')
                   ELSE json_set(json_remove(remote, '$.cancel'), '$.retry', json('true')) END
           WHERE id = ? AND status IN ('failed','stopped')`,
       );
-      return ids.filter((id) => Number(update.run(id).changes) > 0);
+      return ids.filter((id) => Number(update.run(sameJob ? 1 : 0, id).changes) > 0);
     });
   }
 

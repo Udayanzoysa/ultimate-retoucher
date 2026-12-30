@@ -36,8 +36,10 @@ const copyOf = (body: TemplateBody): TemplateBody => structuredClone(body);
  * Export: pick a template for the photos, or make, change and delete your own templates. Before it starts the dialog
  * names the engine that will run, the tools and the credits.
  */
-export function ExportDialog({ photos, engine, facts, refresh, flush, account, templates, onClose }: {
+export function ExportDialog({ photos, leftOut, engine, facts, refresh, flush, account, templates, onClose }: {
   photos: PhotoView[];
+  /** How many RAW photos of this export are left out and what to do, or null. With no other photo the box only says this. */
+  leftOut: string | null;
   /** The session's engine, and what the account may use (null until known). */
   engine: EngineId;
   facts: EngineFacts | null;
@@ -59,7 +61,7 @@ export function ExportDialog({ photos, engine, facts, refresh, flush, account, t
   const chosen = ordered.find((t) => t.id === templateId) ?? ordered[0] ?? null;
   const refusal = startRefusal(engine, facts);
   const note = chosen ? reductionNote(chosen.body, photos) : null;
-  const cloudNote = resultNote(engine);
+  const cloudNote = resultNote(engine, photos);
 
   useEffect(() => {
     const element = dialog.current;
@@ -114,6 +116,7 @@ export function ExportDialog({ photos, engine, facts, refresh, flush, account, t
       ) : (
         <form className="dialog-body" onSubmit={submit}>
           <h2>Export</h2>
+          {leftOut && <p className="note" role="status">{leftOut}</p>}
           <fieldset className="template-list">
             <legend className="field-label">Template</legend>
             {ordered.map((template) => (
@@ -152,7 +155,7 @@ export function ExportDialog({ photos, engine, facts, refresh, flush, account, t
               )}
             </div>
           )}
-          {chosen && (
+          {chosen && photos.length > 0 && (
             <section className="export-facts" aria-label="This export">
               <h3>This export</h3>
               <dl>
@@ -172,7 +175,7 @@ export function ExportDialog({ photos, engine, facts, refresh, flush, account, t
           <div className="dialog-footer">
             <button type="button" className="button button-quiet" onClick={() => dialog.current?.close()}>Cancel</button>
             <button type="submit" className="button button-primary" disabled={!chosen || busy || refusal !== null || photos.length === 0}>
-              {`Export ${photoCount(photos.length)}`}
+              {photos.length === 0 ? "Export" : `Export ${photoCount(photos.length)}`}
             </button>
           </div>
         </form>

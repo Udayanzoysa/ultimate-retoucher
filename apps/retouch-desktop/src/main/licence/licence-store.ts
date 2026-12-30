@@ -39,6 +39,7 @@ export type LicenceFile = {
   balance: number | null;
   lastSyncAt: number | null;
   revoked: boolean;
+  /** The reason of the last refusal, for the customer. Null while `revoked`: the device was removed from the licence. */
   message: string | null;
   /** `holdKeys`: the ledger entries sent under `key`, so a retry sends exactly those again. */
   requestKey: { op: "activate" | "renew"; key: string; holdKeys?: string[] } | null;

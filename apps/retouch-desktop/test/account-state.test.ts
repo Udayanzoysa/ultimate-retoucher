@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AccountView } from "../src/shared/contract.ts";
+import type { AccountState, AccountView } from "../src/shared/contract.ts";
+import { drawnOf, elementsIn, textOf } from "./drawn.ts";
 import {
-  creditsLine, deviceRows, devicesLine, lastCheckedLine, LOCKED_LINE, lockedWords, OFFLINE_FREE_NOTE, panelActions, planLine, seenWords, stateLine, toolsLocked, untilLine,
+  creditsLine, deviceRows, devicesLine, lastCheckedLine, LOCKED_LINE, lockedWords, messageLine, OFFLINE_FREE_NOTE, panelActions, planLine, seenWords, stateLine, toolsLocked, untilLine,
 } from "../src/renderer/account-state.ts";
 
 /** Local time, so the words do not depend on the machine's zone. */
@@ -13,6 +14,11 @@ const minutes = (n: number) => new Date(NOW - n * 60_000).toISOString();
 const account: AccountView = { state: "ok", email: "customer@example.test", licenceUntil: local(2027, 0, 22), devicesUsed: 1, devicesTotal: 2,
   devices: [{ id: "d1", name: "STUDIO-PC", os: "windows", activatedAt: local(2026, 11, 23, 9), lastSeenAt: local(2026, 11, 23, 11, 59), licenceUntil: local(2027, 0, 22), thisDevice: true }],
   offlineCredits: { left: 18, total: 20 }, balance: 112, lastSyncAt: local(2026, 11, 23, 11, 58), pending: 2, message: null, plan: "free" };
+
+/** The account in this state, with the main process's message or without one. */
+const at = (state: AccountState, message: string | null = null) => ({ state, message });
+const REFUSED = "Every place on your licence is in use. Free one under Manage devices. You can sign in here 24 hours later.";
+const REMOVED = "This device was removed from the licence.";
 
 test("the panel lines in the spec’s words", () => {
   assert.equal(untilLine(account), "Licence on this device until 22 Jan 2027");
@@ -26,13 +32,13 @@ test("the panel lines in the spec’s words", () => {
 });
 
 test("each state’s line and buttons", () => {
-  assert.deepEqual(stateLine("signedOut"), { text: "Sign in once online. After that the app works offline for 30 days.", tone: "quiet" });
-  assert.deepEqual(stateLine("expired"), { text: "Your licence on this device has expired. Reconnect to renew.", tone: "warn" });
-  assert.deepEqual(stateLine("revoked"), { text: "This device was removed from the licence.", tone: "warn" });
-  assert.deepEqual(stateLine("clockBack"), { text: "The clock on this computer moved back. Connect once to continue.", tone: "warn" });
-  assert.deepEqual(stateLine("noKeyStore"), { text: "This computer cannot keep the licence safely (system protected storage is off).", tone: "warn" });
-  assert.equal(stateLine("ok"), null);
-  assert.deepEqual(stateLine("expiring"), { text: "Your licence on this device ends soon. Connect online once to renew it.", tone: "warn" });
+  assert.deepEqual(stateLine(at("signedOut")), { text: "Sign in once online. After that the app works offline for 30 days.", tone: "quiet" });
+  assert.deepEqual(stateLine(at("expired")), { text: "Your licence on this device has expired. Reconnect to renew.", tone: "warn" });
+  assert.deepEqual(stateLine(at("revoked")), { text: REMOVED, tone: "warn" });
+  assert.deepEqual(stateLine(at("clockBack")), { text: "The clock on this computer moved back. Connect once to continue.", tone: "warn" });
+  assert.deepEqual(stateLine(at("noKeyStore")), { text: "This computer cannot keep the licence safely (system protected storage is off).", tone: "warn" });
+  assert.equal(stateLine(at("ok")), null);
+  assert.deepEqual(stateLine(at("expiring")), { text: "Your licence on this device ends soon. Connect online once to renew it.", tone: "warn" });
   assert.deepEqual(panelActions("signedOut"), ["signIn"]);
   assert.deepEqual(panelActions("ok"), ["signOut", "renew", "devices"]);
   assert.deepEqual(panelActions("expiring"), ["signOut", "renew", "devices"]);
@@ -47,11 +53,36 @@ test("each state’s line and buttons", () => {
 
 test("the states that need attention warn with words; signed out and ok do not", () => {
   for (const state of ["expiring", "expired", "revoked", "clockBack", "noKeyStore"] as const) {
-    const line = stateLine(state);
+    const line = stateLine(at(state));
     assert.equal(line?.tone, "warn", state);
     assert.ok(line.text.length > 0, state);
   }
-  for (const state of ["signedOut", "ok"] as const) assert.notEqual(stateLine(state)?.tone, "warn", state);
+  for (const state of ["signedOut", "ok"] as const) assert.notEqual(stateLine(at(state))?.tone, "warn", state);
+});
+
+test("a refused computer’s line is the reason the main process gives; the other states keep their own line and the message under it", () => {
+  assert.deepEqual(stateLine(at("revoked", REFUSED)), { text: REFUSED, tone: "warn" });
+  assert.equal(lockedWords(at("revoked", REFUSED)), REFUSED);
+  assert.equal(messageLine(at("revoked", REFUSED)), null);
+  assert.deepEqual(stateLine(at("expired", "Words from the server.")), stateLine(at("expired")));
+  assert.equal(lockedWords(at("signedOut", "Words from the server.")), LOCKED_LINE);
+  for (const state of ["signedOut", "ok", "expired"] as const) assert.equal(messageLine(at(state, "Words from the server.")), "Words from the server.");
+  assert.equal(messageLine(at("ok")), null);
+});
+
+test("the top bar and the Account panel say why a computer is refused, once each, with the buttons of the state", async () => {
+  const status = await drawnOf("src/renderer/account-panel.tsx", "AccountStatus");
+  const panel = await drawnOf("src/renderer/account-panel.tsx", "AccountPanel");
+  const lines = (tree: unknown) => elementsIn(tree, "p").map(textOf);
+  for (const [message, words] of [[REFUSED, REFUSED], [null, REMOVED]] as const) {
+    const refused = { ...account, ...at("revoked", message), plan: null, licenceUntil: null, devicesUsed: null, devicesTotal: null, devices: [], offlineCredits: null, balance: null, lastSyncAt: null };
+    assert.deepEqual(lines(status({ account: refused }).tree()), [words]);
+    const shown = panel({ account: refused, onClose: () => {} }).tree();
+    assert.deepEqual(lines(shown), [refused.email, "Last checked with the server: never", words]);
+    assert.deepEqual(elementsIn(shown, "button").map(textOf), ["×", "Manage devices", "Sign in"]);
+  }
+  // A message in a state that has words of its own is still there.
+  assert.equal(lines(panel({ account: { ...account, message: "Words from the server." }, onClose: () => {} }).tree()).at(-1), "Words from the server.");
 });
 
 test("seen and last-checked words", () => {
@@ -92,9 +123,9 @@ test("the offline-removal note and the lock line", () => {
 });
 
 test("what the locked Retouch panel says", () => {
-  assert.equal(lockedWords("signedOut"), LOCKED_LINE);
-  assert.equal(lockedWords("expired"), "Your licence on this device has expired. Reconnect to renew.");
-  assert.equal(lockedWords("revoked"), "This device was removed from the licence.");
-  assert.equal(lockedWords("clockBack"), "The clock on this computer moved back. Connect once to continue.");
-  assert.equal(lockedWords("noKeyStore"), "This computer cannot keep the licence safely (system protected storage is off).");
+  assert.equal(lockedWords(at("signedOut")), LOCKED_LINE);
+  assert.equal(lockedWords(at("expired")), "Your licence on this device has expired. Reconnect to renew.");
+  assert.equal(lockedWords(at("revoked")), REMOVED);
+  assert.equal(lockedWords(at("clockBack")), "The clock on this computer moved back. Connect once to continue.");
+  assert.equal(lockedWords(at("noKeyStore")), "This computer cannot keep the licence safely (system protected storage is off).");
 });

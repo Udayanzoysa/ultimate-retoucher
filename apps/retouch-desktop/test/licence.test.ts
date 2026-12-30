@@ -17,6 +17,7 @@ import {
   NO_KEY_STORE,
   OFFLINE_SIGN_IN,
   OFFLINE_SIGN_OUT,
+  REVOKED,
   STORE_UNREADABLE,
 } from "../src/main/licence/words.ts";
 import { FakeLicenceServer, fakeBox, goodClaims, makeToken, testKeyPair } from "./licence-fixtures.ts";
@@ -276,6 +277,58 @@ test("revocation codes drop the token and say revoked; a revoked device is not r
     const n = w.server.calls.length; await w.licence.sync(); assert.equal(w.server.calls.length, n);
     assert.throws(() => w.licence.requireValid(), { code: "licence_required" });
   }
+});
+
+const EVERY_PLACE = "Every place on your licence is in use. Free one under Manage devices. You can sign in here 24 hours later.";
+const FREE_FROM = "A place on your licence is free from 24 Dec, 09:05. Sign in again then.";
+const BLOCKED = "This computer is blocked. Contact Ultimate Retoucher support.";
+const WRONG_KEY = "This computer’s sign-in no longer matches the licence. Sign in again.";
+const REFUSED_AT = new Date(2026, 11, 23, 12, 0).getTime();
+/** Half a minute past 09:04: a sign-in at 09:04 would be refused again, so the words say 09:05. */
+const WAIT = { cooldownUntil: new Date(2026, 11, 24, 9, 4, 30).toISOString() };
+const WAIT_OVER = { cooldownUntil: new Date(2026, 11, 23, 11, 59).toISOString() };
+
+for (const [step, code, extras, words] of [
+  // At its sign-in this computer asks for a place it never had.
+  ["activate", "no_free_place", {}, EVERY_PLACE],
+  ["activate", "no_free_place", WAIT, FREE_FROM],
+  ["activate", "no_free_place", WAIT_OVER, EVERY_PLACE],
+  ["activate", "no_free_place", { cooldownUntil: "soon" }, EVERY_PLACE],
+  ["activate", "computer_blocked", {}, BLOCKED],
+  ["activate", "device_key_mismatch", {}, WRONG_KEY],
+  // A renewal never asks for a new place: with "no_free_place" this computer's own place was freed. The time in the answer
+  // is the wait of the licence it was on, perhaps an old one: the next sign-in brings the right one.
+  ["renew", "no_free_place", {}, REVOKED],
+  ["renew", "no_free_place", WAIT, REVOKED],
+  ["renew", "licence_revoked", {}, REVOKED],
+  ["renew", "computer_blocked", {}, BLOCKED],
+  ["renew", "device_key_mismatch", {}, WRONG_KEY],
+] as const) {
+  test(`refused at ${step} with ${code} ${JSON.stringify(extras)}: the true reason, also after a restart, until a good sign-in`, async () => {
+    w.t = REFUSED_AT;
+    if (step === "renew") await signedIn(w);
+    w.server.fail(`app/licence/${step}/`, { code, status: 409, message: "The server’s words.", extras });
+    await (step === "renew" ? w.licence.sync({ manual: true }) : w.licence.signIn());
+    const again = await worldOn(w.dir, { server: w.server });
+    again.t = w.t;
+    await again.licence.load();
+    for (const { licence } of [w, again]) {
+      assert.equal(licence.state().state, "revoked");
+      assert.equal(licence.state().message ?? REVOKED, words);
+      assert.throws(() => licence.requireValid(), { code: "licence_required", message: words });
+    }
+    await again.licence.signIn();
+    assert.deepEqual([again.licence.state().state, again.licence.state().message], ["ok", null]);
+  });
+}
+
+test("a computer refused by an app from before the reasons were kept still says it was removed", async () => {
+  await signedIn(w);
+  await w.store.write({ ...(await w.store.read()), token: null, revoked: true, message: null });
+  const again = await worldOn(w.dir, { server: w.server });
+  await again.licence.load();
+  assert.deepEqual([again.licence.state().state, again.licence.state().message], ["revoked", null]);
+  assert.throws(() => again.licence.requireValid(), { code: "licence_required", message: REVOKED });
 });
 
 test("a lost renew answer is retried with the same requestKey", async () => {   // Review Focus 1

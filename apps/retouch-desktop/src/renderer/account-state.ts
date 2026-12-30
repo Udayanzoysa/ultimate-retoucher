@@ -78,16 +78,22 @@ export function lastCheckedLine(lastSyncAt: string | null, now: number): string 
 }
 
 /** The line a state says in the panel, and in the top bar when its tone is "warn"; `ok` has none. */
-export function stateLine(state: AccountState): { text: string; tone: "quiet" | "warn" } | null {
+export function stateLine({ state, message }: Pick<AccountView, "state" | "message">): { text: string; tone: "quiet" | "warn" } | null {
   switch (state) {
     case "signedOut": return { text: "Sign in once online. After that the app works offline for 30 days.", tone: "quiet" };
     case "expiring": return { text: "Your licence on this device ends soon. Connect online once to renew it.", tone: "warn" };
     case "expired": return { text: "Your licence on this device has expired. Reconnect to renew.", tone: "warn" };
-    case "revoked": return { text: "This device was removed from the licence.", tone: "warn" };
+    // The main process says why the server refused this computer; without a reason the device was removed.
+    case "revoked": return { text: message ?? "This device was removed from the licence.", tone: "warn" };
     case "clockBack": return { text: "The clock on this computer moved back. Connect once to continue.", tone: "warn" };
     case "noKeyStore": return { text: "This computer cannot keep the licence safely (system protected storage is off).", tone: "warn" };
     default: return null;
   }
+}
+
+/** What the server said, under the state's line; null when that line says it already. */
+export function messageLine({ state, message }: Pick<AccountView, "state" | "message">): string | null {
+  return state === "revoked" ? null : message;
 }
 
 /** The buttons a state has, in order. */
@@ -107,6 +113,6 @@ export function toolsLocked(state: AccountState): boolean {
 }
 
 /** What the Retouch panel says while the tools are locked: the sign-in line when signed out, else the state's own line. */
-export function lockedWords(state: AccountState): string {
-  return state === "signedOut" ? LOCKED_LINE : stateLine(state)?.text ?? LOCKED_LINE;
+export function lockedWords(account: Pick<AccountView, "state" | "message">): string {
+  return account.state === "signedOut" ? LOCKED_LINE : stateLine(account)?.text ?? LOCKED_LINE;
 }

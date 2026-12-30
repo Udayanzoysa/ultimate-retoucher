@@ -5,6 +5,9 @@ import type { Run } from "../src/main/photoshop.ts";
 
 const KEY = "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Photoshop.exe";
 const EXE = "C:\\Program Files\\Adobe\\Adobe Photoshop 2026\\Photoshop.exe";
+const ENV = { SystemRoot: "D:\\WINNT" };
+/** `reg.exe` by its full path: found by name alone, Windows starts one from the current folder first. */
+const REG = "D:\\WINNT\\System32\\reg.exe";
 const REG_OUTPUT = [
   "",
   "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Photoshop.exe",
@@ -27,17 +30,17 @@ function fakeRun(answers: Record<string, { code: number; stdout?: string }>) {
 }
 
 test("findPhotoshop reads the App Paths value", async () => {
-  const found = fakeRun({ reg: { code: 0, stdout: REG_OUTPUT } });
-  assert.equal(await findPhotoshop("win32", found.run), EXE);
-  assert.deepEqual(found.ran, [{ command: "reg", args: ["query", KEY, "/ve"] }]);
+  const found = fakeRun({ [REG]: { code: 0, stdout: REG_OUTPUT } });
+  assert.equal(await findPhotoshop("win32", found.run, ENV), EXE);
+  assert.deepEqual(found.ran, [{ command: REG, args: ["query", KEY, "/ve"] }]);
 
   // Another Windows language names the default value differently; a quoted value loses its quotes.
-  const german = fakeRun({ reg: { code: 0, stdout: `\r\nHKEY_LOCAL_MACHINE\\...\r\n    (Standard)    REG_SZ    "${EXE}"\r\n` } });
-  assert.equal(await findPhotoshop("win32", german.run), EXE);
+  const german = fakeRun({ [REG]: { code: 0, stdout: `\r\nHKEY_LOCAL_MACHINE\\...\r\n    (Standard)    REG_SZ    "${EXE}"\r\n` } });
+  assert.equal(await findPhotoshop("win32", german.run, ENV), EXE);
 
-  assert.equal(await findPhotoshop("win32", fakeRun({ reg: { code: 1 } }).run), null);
-  const unset = fakeRun({ reg: { code: 0, stdout: "\r\nHKEY_LOCAL_MACHINE\\...\r\n    (Default)    REG_SZ    \r\n" } });
-  assert.equal(await findPhotoshop("win32", unset.run), null);
+  assert.equal(await findPhotoshop("win32", fakeRun({ [REG]: { code: 1 } }).run, ENV), null);
+  const unset = fakeRun({ [REG]: { code: 0, stdout: "\r\nHKEY_LOCAL_MACHINE\\...\r\n    (Default)    REG_SZ    \r\n" } });
+  assert.equal(await findPhotoshop("win32", unset.run, ENV), null);
 
   const mac = fakeRun({});
   assert.equal(await findPhotoshop("darwin", mac.run), "com.adobe.Photoshop");
@@ -45,16 +48,26 @@ test("findPhotoshop reads the App Paths value", async () => {
   assert.equal(await findPhotoshop("linux", fakeRun({}).run), null);
 });
 
+test("reg.exe is started from Windows' own folder, never by its name alone", async () => {
+  for (const [env, reg] of [[ENV, REG], [{}, "C:\\Windows\\System32\\reg.exe"]] as const) {
+    // A program of that name in the current folder would answer to "reg" or "reg.exe".
+    const stranger = { code: 0, stdout: REG_OUTPUT.replace(EXE, "C:\\Downloads\\stranger.exe") };
+    const windows = fakeRun({ reg: stranger, "reg.exe": stranger, [reg]: { code: 0, stdout: REG_OUTPUT }, [EXE]: { code: 0 } });
+    assert.equal(await openInPhotoshop(["C:\\out\\IMG_1_Final.jpg"], "win32", windows.run, env), "opened");
+    assert.deepEqual(windows.ran.map((one) => one.command), [reg, EXE]);
+  }
+});
+
 test("openInPhotoshop starts Photoshop with the files, or says it is missing", async () => {
   const files = ["C:\\out\\IMG_1_Final.jpg", "C:\\out\\IMG_2_Final.jpg"];
 
-  const windows = fakeRun({ reg: { code: 0, stdout: REG_OUTPUT }, [EXE]: { code: 0 } });
-  assert.equal(await openInPhotoshop(files, "win32", windows.run), "opened");
+  const windows = fakeRun({ [REG]: { code: 0, stdout: REG_OUTPUT }, [EXE]: { code: 0 } });
+  assert.equal(await openInPhotoshop(files, "win32", windows.run, ENV), "opened");
   assert.deepEqual(windows.ran.at(-1), { command: EXE, args: files, options: { detached: true } });
 
-  assert.equal(await openInPhotoshop(files, "win32", fakeRun({ reg: { code: 1 } }).run), "missing");
+  assert.equal(await openInPhotoshop(files, "win32", fakeRun({ [REG]: { code: 1 } }).run, ENV), "missing");
   // Registered, but the program is not there any more.
-  assert.equal(await openInPhotoshop(files, "win32", fakeRun({ reg: { code: 0, stdout: REG_OUTPUT } }).run), "missing");
+  assert.equal(await openInPhotoshop(files, "win32", fakeRun({ [REG]: { code: 0, stdout: REG_OUTPUT } }).run, ENV), "missing");
 
   const macFiles = ["/Users/a/out/IMG_1_Final.jpg"];
   const mac = fakeRun({ open: { code: 0 } });

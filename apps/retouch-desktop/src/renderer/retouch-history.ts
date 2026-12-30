@@ -2,6 +2,7 @@
  * Undo and Redo of the retouch tools (spec §6): every change of a photo's settings (`T`) is a step, kept in memory for the
  * open session only. Free of React and of the bridge: the window applies a step's `before` or `after` itself.
  */
+import type { PhotoView } from "../shared/contract.ts";
 import { TOOL_ORDER, type RetouchSettings } from "../shared/retouch.ts";
 
 /**
@@ -65,4 +66,21 @@ export function redo<T>(h: History<T>): { history: History<T>; step: Step<T> | n
   const step = h.undone.at(-1);
   if (!step) return { history: h, step: null };
   return { history: { done: [...h.done, step], undone: h.undone.slice(0, -1) }, step };
+}
+
+/** What the window shows when Undo or Redo is pressed. `rawBusy`: Camera RAW is being opened, applied or left. */
+export type Shown = { photos: readonly Pick<PhotoView, "id" | "rawWorkspace">[]; openId: string | null; rawBusy: boolean };
+
+/**
+ * What Undo or Redo does now: the photo to open first (null: none), the step to apply (null: none) and the history after
+ * it. Camera RAW shows none of the tools, so a step there would change a photo out of sight: with the open photo in Camera
+ * RAW nothing happens, and a photo that is in Camera RAW itself is only opened. The step stays for when it is back in Retoucher.
+ */
+export function undoOrRedo<T>(h: History<T>, way: "undo" | "redo", { photos, openId, rawBusy }: Shown): { open: string | null; history: History<T>; step: Step<T> | null } {
+  const { history, step } = (way === "undo" ? undo : redo)(h);
+  const inRaw = (id: string | null) => photos.find((photo) => photo.id === id)?.rawWorkspace?.editing === true;
+  if (!step || rawBusy || inRaw(openId)) return { open: null, history: h, step: null };
+  if (!photos.some((photo) => photo.id === step.photoId)) return { open: null, history, step: null }; // the step goes with its photo
+  const open = step.photoId === openId ? null : step.photoId;
+  return inRaw(step.photoId) ? { open, history: h, step: null } : { open, history, step };
 }

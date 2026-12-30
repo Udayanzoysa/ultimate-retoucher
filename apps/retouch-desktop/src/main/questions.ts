@@ -1,5 +1,8 @@
-import { reasonText, toolEntry } from "../shared/catalogue.ts";
+import { basename, dirname } from "node:path";
+import { reasonText, toolEntry, type ReasonCode } from "../shared/catalogue.ts";
+import { PREMIUM_PROCESSOR } from "../shared/premium-words.ts";
 import type { LeftOutCount } from "../shared/selection.ts";
+import type { PhotoRow } from "./library.ts";
 
 /**
  * The questions the main process asks before it does something the customer can't take back. They are the options
@@ -23,16 +26,79 @@ export type CloudWaits = { photos: number; cancels: number };
 /** "1 photo", "1,200 photos". */
 const counted = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`;
 
-/** Before Save back: Lightroom's copy of each photo is written over (R35). `leftOut`: the ticked tools that will do nothing. */
-export function saveBackQuestion(count: number, leftOut: LeftOutCount[]): Question {
-  const skipped = leftOut.map(({ id, reason, photos }) => `${toolEntry(id).name}, ${counted(photos, "photo")}. ${reasonText(reason)}`);
+/**
+ * What the question of Save back names, so that its buttons stay in sight on a small screen: so many files and folders,
+ * and so many characters of each. A name is one line of a Windows message box, which cuts off the end of a longer one;
+ * a folder is two.
+ */
+const FILES_NAMED = 8;
+const FOLDERS_NAMED = 5;
+const LONGEST_NAME = 55;
+const LONGEST_FOLDER = 100;
+
+/** `text` with "…" for its middle when it has more than `most` characters: the end tells names and folders apart. */
+function shortened(text: string, most: number): string {
+  const characters = [...text];
+  if (characters.length <= most) return text;
+  const start = Math.floor((most - 1) / 3);
+  return `${characters.slice(0, start).join("")}…${characters.slice(start + 1 - most).join("")}`;
+}
+
+/**
+ * The files Save back replaces, as lines: each folder with its files. Of many files some are only counted, but every
+ * folder gets one name before any gets a second, so a file from a folder of its own is not lost in "and 23 more".
+ */
+function replacedFiles(paths: string[]): string[] {
+  const folders = new Map<string, string[]>();
+  for (const path of paths) {
+    const names = folders.get(dirname(path)) ?? [];
+    names.push(basename(path));
+    folders.set(dirname(path), names);
+  }
+  const shown = [...folders].slice(0, FOLDERS_NAMED).map(([folder, names]) => ({ folder, names, named: 0 }));
+  for (let nth = 0, left = FILES_NAMED; nth < FILES_NAMED; nth += 1) {
+    for (const part of shown) {
+      if (left === 0 || part.names.length <= nth) continue;
+      part.named += 1;
+      left -= 1;
+    }
+  }
+  const lines = shown.flatMap(({ folder, names, named }) => [
+    shortened(folder, LONGEST_FOLDER),
+    ...names.slice(0, named).map((name) => `•  ${shortened(name, LONGEST_NAME)}`),
+    ...(names.length > named ? [`•  and ${(names.length - named).toLocaleString("en-US")} more`] : []),
+  ]);
+  const others = folders.size - shown.length;
+  if (others === 0) return lines;
+  const inOthers = paths.length - shown.reduce((sum, { names }) => sum + names.length, 0);
+  return [...lines, `and ${counted(inOthers, "more file")} in ${counted(others, "other folder")}`];
+}
+
+/** Why Save back leaves a ticked tool out. The catalogue, which equals the server's, still has the old name of Standard. */
+const notApplied = (reason: ReasonCode) => (reason === "not_on_engine" ? "Not available with Standard processing yet." : reasonText(reason));
+
+/**
+ * Before Save back, which writes over the very file each photo came from (R35). That may be Lightroom's edit copy, but
+ * also an original opened with the app from Windows: both arrive the same way, so the files are named and the customer
+ * decides. `leftOut`: the ticked tools that will do nothing.
+ */
+export function saveBackQuestion(photos: Pick<PhotoRow, "path">[], leftOut: LeftOutCount[]): Question {
+  const one = photos.length === 1;
+  const skipped = leftOut.map(({ id, reason, photos }) => `${toolEntry(id).name}, ${counted(photos, "photo")}. ${notApplied(reason)}`);
   return {
     type: "question",
     title: "Save back to Lightroom",
-    message: count === 1 ? "Replace 1 photo in Lightroom with the copy here?" : `Replace ${counted(count, "photo")} in Lightroom with the copies here?`,
-    // The engine is named before anything starts. Save back always runs on our own.
+    message: one
+      ? "Replace this file with the photo from Ultimate Retoucher?"
+      : `Replace these ${counted(photos.length, "file")} with the photos from Ultimate Retoucher?`,
     detail: [
-      "Processing: Ultimate Retoucher, on this computer. Lightroom’s copy of each photo is overwritten.",
+      one ? "This file itself is replaced:" : "These files themselves are replaced:",
+      ...replacedFiles(photos.map((photo) => photo.path)),
+      "",
+      `If ${one ? "this" : "one of them"} is your original, press Cancel and use Export, which makes a new file.`,
+      "",
+      // The engine is named before anything starts. Save back always runs on our own.
+      "Processing: Standard, on this computer.",
       ...(skipped.length > 0 ? ["", "Ticked, but not applied:", ...skipped] : []),
     ].join("\n"),
     buttons: ["Save back", "Cancel"],
@@ -42,7 +108,7 @@ export function saveBackQuestion(count: number, leftOut: LeftOutCount[]): Questi
   };
 }
 
-/** Confirms the quoted cost and upload before submitting a Premium preview. */
+/** Confirms the quoted cost, and that another company gets the photo, before submitting a Premium preview. */
 export function premiumQuestion(unitCredits: number, simulated: boolean): Question {
   const cost = counted(unitCredits, "Premium credit");
   const deduction = unitCredits === 0
@@ -54,7 +120,7 @@ export function premiumQuestion(unitCredits: number, simulated: boolean): Questi
     message: "Process this photo with Premium?",
     detail: simulated
       ? `Test quote: ${cost}. Processing is simulated in this preview.`
-      : deduction + " Your photo will be uploaded for processing.",
+      : `${deduction} Your photo will be uploaded and sent to ${PREMIUM_PROCESSOR}.`,
     buttons: ["Process Premium", "Cancel"],
     defaultId: 1,
     cancelId: 1,

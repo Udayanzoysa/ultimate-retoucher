@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EMPTY_HISTORY, forget, push, redo, sameSettings, undo, type History, type Step } from "../src/renderer/retouch-history.ts";
+import { EMPTY_HISTORY, forget, push, redo, sameSettings, undo, undoOrRedo, type History, type Step } from "../src/renderer/retouch-history.ts";
 import { DEFAULT_RETOUCH, type RetouchSettings } from "../src/shared/retouch.ts";
 
 /** The defaults with Heal on at this Amount. */
@@ -102,4 +102,40 @@ test("forget drops the steps of the photos named, done and undone, and keeps the
   h = push(h, step(102, 104, null, 3, "b"));
   h = undo(undo(h).history).history;
   assert.deepEqual(amounts(forget(h, ["b", "c"])), { done: [[100, 101]], undone: [[101, 103]] });
+});
+
+/** A photo of the session: in Camera RAW, in Retoucher, or no RAW at all. */
+const inRaw = (id: string) => ({ id, rawWorkspace: { editing: true, hasApplied: true } });
+const inRetoucher = (id: string) => ({ id, rawWorkspace: { editing: false, hasApplied: true } });
+const jpeg = (id: string) => ({ id });
+
+test("Undo and Redo take the step of the open photo, and open its photo first when it is another one", () => {
+  const h = push(EMPTY_HISTORY, step(100, 120, null, 0, "a"));
+  const photos = [inRetoucher("a"), jpeg("b")];
+  const here = undoOrRedo(h, "undo", { photos, openId: "a", rawBusy: false });
+  assert.deepEqual([here.open, here.step, amounts(here.history)], [null, h.done[0], { done: [], undone: [[100, 120]] }]);
+  assert.deepEqual(undoOrRedo(here.history, "redo", { photos, openId: "a", rawBusy: false }), { open: null, history: h, step: h.done[0] });
+  for (const openId of ["b", null]) {
+    const there = undoOrRedo(h, "undo", { photos, openId, rawBusy: false });
+    assert.deepEqual([there.open, there.step, amounts(there.history)], ["a", h.done[0], { done: [], undone: [[100, 120]] }], String(openId));
+  }
+  // Nothing to undo or redo, and a step whose photo has left the session: it goes, and changes nothing.
+  assert.deepEqual(undoOrRedo(EMPTY_HISTORY, "undo", { photos, openId: "a", rawBusy: false }), { open: null, history: EMPTY_HISTORY, step: null });
+  assert.deepEqual(undoOrRedo(h, "undo", { photos: [jpeg("b")], openId: "b", rawBusy: false }), { open: null, history: undo(h).history, step: null });
+});
+
+test("while the open photo is in Camera RAW, or a RAW step is on its way, Undo and Redo do nothing and use up no step", () => {
+  const h = undo(push(push(EMPTY_HISTORY, step(100, 120, null, 0, "a")), step(120, 150, null, 1, "a"))).history; // one of each
+  const nothing = { open: null, history: h, step: null };
+  for (const way of ["undo", "redo"] as const) {
+    assert.deepEqual(undoOrRedo(h, way, { photos: [inRaw("a"), jpeg("b")], openId: "a", rawBusy: false }), nothing, `${way}: its own step`);
+    assert.deepEqual(undoOrRedo(h, way, { photos: [inRetoucher("a"), inRaw("b")], openId: "b", rawBusy: false }), nothing, `${way}: another photo's step`);
+    assert.deepEqual(undoOrRedo(h, way, { photos: [inRetoucher("a")], openId: "a", rawBusy: true }), nothing, `${way}: a RAW step on its way`);
+    assert.deepEqual(undoOrRedo(h, way, { photos: [inRetoucher("a")], openId: null, rawBusy: true }), nothing, `${way}: from the photos`);
+  }
+});
+
+test("a step of a photo that is itself in Camera RAW only opens that photo: the step waits until it is back in Retoucher", () => {
+  const h = push(EMPTY_HISTORY, step(100, 120, null, 0, "a"));
+  assert.deepEqual(undoOrRedo(h, "undo", { photos: [inRaw("a"), jpeg("b")], openId: "b", rawBusy: false }), { open: "a", history: h, step: null });
 });

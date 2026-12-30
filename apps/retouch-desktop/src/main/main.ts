@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { hasRawCrop } from "../shared/raw-stage-c.ts";
-import { mkdir, readFile, rm, stat } from "node:fs/promises";
+import { readFile, rm, stat } from "node:fs/promises";
 import { availableParallelism, hostname, totalmem } from "node:os";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, safeStorage, session, shell, type IpcMainInvokeEvent } from "electron";
@@ -18,13 +18,13 @@ import { RetouchError, toResult } from "./errors.ts";
 import { folderGone } from "./export-folder.ts";
 import { ExportStart } from "./export-start.ts";
 import { exportState, rowsPage } from "./export-view.ts";
-import { Exporter, selectionOf } from "./exporter.ts";
+import { Exporter } from "./exporter.ts";
 import { importReport, type ImportRecord } from "./import-report.ts";
 import { classify, Importer, listFolder, PHOTO_EXTENSIONS, refusalsFor, type Refusal } from "./importer.ts";
 import { changeNameArg, cloudToolsArg, exportStatusArg, idArg, invalidRequest, maskArg, maskNameArg, menuStateArg, nameArg, offsetArg, pathsArg, rawNeutralArgs, rawRecipeArg, retouchArg, saveBackArg, skinMaskArg, templateArg, toolArg, workersArg } from "./ipc-args.ts";
 import { Library, rawOf, takesTools, type ExportRow, type PhotoRow, type TemplateRow } from "./library.ts";
-import { PREMIUM_TEMPLATE_PREFIX, premiumPreviewFolder, premiumPreviewOf, premiumResultFile, premiumTemplate, premiumTemplateId } from "./premium-preview.ts";
-import { selectionRequest } from "../shared/selection.ts";
+import { PREMIUM_TEMPLATE_PREFIX, premiumPreviewOf, premiumResultFile } from "./premium-preview.ts";
+import { PremiumStart } from "./premium-start.ts";
 import { sameRecipe } from "../shared/raw.ts";
 import { rawWorkspaceOf } from "./raw-workspace.ts";
 import { deliverArrivals, filesFromArgv, Lightroom } from "./lightroom.ts";
@@ -37,7 +37,7 @@ import { machineId } from "./licence/machine-id.ts";
 import { secretBoxFrom } from "./licence/secret-box.ts";
 import { ServerClient } from "./licence/server.ts";
 import { signIn } from "./licence/sign-in.ts";
-import { leaveGuard, premiumQuestion, saveBackQuestion, signOutQuestion, type Question } from "./questions.ts";
+import { leaveGuard, saveBackQuestion, signOutQuestion, type Question } from "./questions.ts";
 import { describeTemplate, READY_MADE } from "./templates.ts";
 import { readCloudTools, turnsCloudToolOn } from "../shared/cloud-tools.ts";
 import { newerSettingsLog, readRetouch, turnsToolOn } from "../shared/retouch.ts";
@@ -743,49 +743,16 @@ async function open(): Promise<void> {
     await engineChoice.choose(sessionId, engine);
     changed();
   });
-  const premiumRequests = new Set<string>();
-  handle("processPremium", async (photoId) => {
-    const id = idArg(photoId);
-    if (premiumRequests.has(id)) return false;
-    const photo = library.photo(id);
-    const accountId = licence.accountId;
-    const templateId = photo && premiumTemplateId(photo);
-    if (!photo || !templateId || library.sessionEngine(photo.sessionId) !== "retouch4me") {
-      throw new RetouchError("premium_selection", "Turn on at least one Premium tool for this photo.");
-    }
-    premiumRequests.add(id);
-    try {
-      await engineChoice.requireAllowed("retouch4me");
-      if (!accountId || licence.accountId !== accountId) return false;
-      const existing = premiumPreviewOf(library, photo, accountId, cacheDir);
-      if (existing?.status === "waiting" || existing?.status === "working" || existing?.status === "done") return false;
-      const client = cloudClient.forAccount(accountId);
-      const quote = await client.quote(selectionRequest(selectionOf(photo, "retouch4me")), 1);
-      if (!quote.enough) throw new RetouchError("insufficient_credits", "You do not have enough credits for this Premium result.");
-      const facts = await capabilities.get();
-      if (!(await agrees(premiumQuestion(quote.unitCredits, facts.cloud.simulated)))) return false;
-      const current = library.photo(id);
-      if (!current || premiumTemplateId(current) !== templateId || licence.accountId !== accountId ||
-          library.sessionEngine(current.sessionId) !== "retouch4me") return false;
-      const folder = premiumPreviewFolder(cacheDir, id);
-      await mkdir(folder, { recursive: true });
-      const latest = library.photo(id);
-      if (!latest || premiumTemplateId(latest) !== templateId || licence.accountId !== accountId ||
-          library.sessionEngine(latest.sessionId) !== "retouch4me") return false;
-      exporter.exportPhotos([id], premiumTemplate(templateId, folder), "retouch4me", quote.unitCredits);
-      return true;
-    } finally {
-      premiumRequests.delete(id);
-    }
-  });
+  const premiumStart = new PremiumStart({ library, exporter, engineChoice, capabilities, licence, cloud: cloudClient, agrees, cacheDir });
+  handle("processPremium", (photoId) => premiumStart.start(photoId));
   handle("engineFacts", () => capabilities.get());
-  // Save back writes over Lightroom's own copies, so it asks first (R35). Its refusals come before the question.
+  // Save back writes over the very files the photos came from, so it asks first and names them (R35). Its refusals come before the question.
   handle("saveBack", async (photoIds) => {
     const ids = saveBackArg(photoIds);
     const photos = exporter.saveBackPhotos(ids);
     if (photos.length === 0) return;
     await licence.ensureForQueue(exporter.licenceItems(ids));
-    if (!(await agrees(saveBackQuestion(photos.length, exporter.leftOut(photos))))) return;
+    if (!(await agrees(saveBackQuestion(photos, exporter.leftOut(photos))))) return;
     exporter.saveBack(ids);
   });
   handle("retryExport", (exportId) => exporter.retry(idArg(exportId)));

@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import type { PhotoView } from "../shared/contract.ts";
 import type { PickHow } from "./photo-selection.ts";
-import { tileBadge } from "./tile-state.ts";
+import { tileBadge, tileTitle } from "./tile-state.ts";
 
 /** How many tiles a row of the grid holds (all of them in the strip under the open photo, which is one row). */
 export function columnsOf(grid: HTMLElement | null): number {
@@ -46,7 +46,7 @@ export function PhotoGrid({ photos, selected, focusId, strip, gridRef, onPick, o
         return (
           <div key={photo.id} role="option" className="tile" aria-label={photo.name} aria-selected={selected.has(photo.id)}
             data-id={photo.id} data-status={photo.status} tabIndex={photo.id === tabStop ? 0 : -1}
-            title={photo.message ? `${photo.name} — ${photo.message}` : photo.name}
+            title={tileTitle(photo)}
             onMouseDown={(event) => { if (event.shiftKey) event.preventDefault(); }}
             onClick={(event) => onPick(photo.id, { toggle: event.ctrlKey || event.metaKey, range: event.shiftKey, again: event.detail > 1 })}
             onDoubleClick={() => onOpen(photo.id)}>

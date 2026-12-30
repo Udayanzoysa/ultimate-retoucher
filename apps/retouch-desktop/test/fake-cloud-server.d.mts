@@ -12,6 +12,7 @@ export class FakeCloud {
   unitCredits: number;
   enough: boolean;
   polls: number;
+  begins: boolean;
   quoteMs: number;
   down: boolean;
   place: boolean;

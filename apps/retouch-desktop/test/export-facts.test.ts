@@ -77,7 +77,32 @@ test("the engine is the first fact, before the tools and the credits", () => {
   const facts = exportFacts(base, start([photo()]));
   assert.deepEqual(facts.slice(0, 4).map((f) => f.label), ["Processing", "Tools", "Credits", "Folder"]);
   assert.equal(facts[0]!.value, "Standard, on this computer");
-  assert.equal(exportFacts(base, start([photo()], { engine: "retouch4me" }))[0]!.value, "Premium, sent after you start");
+});
+
+test("the box and the panel say that Premium sends the photo to another company, but not where processing is simulated", () => {
+  const box = (facts: EngineFacts | null) => fact("Processing", start([photo(HEAL)], { engine: "retouch4me", facts }));
+  const real = { ...PRICED, cloud: { ...PRICED.cloud, simulated: false } };
+  const sent = "Premium, sent to a third-party processor (Retouch4me Cloud) after you start";
+  assert.deepEqual([box(real), box(PRICED)], [sent, "Premium, sent after you start"]);
+  // Not known yet: it is said.
+  assert.equal(box(null), sent);
+  assert.equal(cloudNote(real, false), "Premium sends your photo to a third-party processor (Retouch4me Cloud) after you confirm the credit cost.");
+  assert.equal(cloudNote(PRICED, false), "Confirm the Premium credit cost before your photo is uploaded.");
+});
+
+test("the box says that only photos with tools are sent, and that without any the export is made on this computer", () => {
+  const real = { ...PRICED, cloud: { ...PRICED.cloud, simulated: false } };
+  const box = (photos: Photo[], facts: EngineFacts | null) => fact("Processing", start(photos, { engine: "retouch4me", facts }));
+  const still = photo({ skinTone: { on: true, amount: 0 } });
+  const [some, none] = [[photo(HEAL), photo(), still], [photo(), still]];
+  assert.equal(box(some, real), "Premium: only photos with tools are sent to a third-party processor (Retouch4me Cloud) after you start");
+  assert.equal(box(some, null), box(some, real));
+  assert.equal(box(some, PRICED), "Premium: only photos with tools are sent after you start");
+  for (const facts of [real, null, PRICED]) assert.equal(box(none, facts), "Premium: no tools will run, so the export is made on this computer");
+  // A tool that only Premium has does run there.
+  assert.equal(box([photo({}, { cloudTools: MATTIFIER })], real), "Premium, sent to a third-party processor (Retouch4me Cloud) after you start");
+  // With Standard nothing is sent, with tools or without.
+  assert.equal(fact("Processing", start(some)), "Standard, on this computer");
 });
 
 test("the tools line groups the photos by the tools that will run", () => {
@@ -141,8 +166,11 @@ test("the price that goes with the start is the one the credits line shows", () 
 });
 
 test("the box says what a file from the cloud does not have", () => {
-  assert.equal(resultNote("retouch4me"), "Premium results are 8-bit sRGB and carry no camera data.");
-  assert.equal(resultNote("local"), null);
+  const note = "Premium results are 8-bit sRGB and carry no camera data.";
+  assert.equal(resultNote("retouch4me", [photo(HEAL)]), note);
+  assert.equal(resultNote("retouch4me", [photo(HEAL), photo()]), note);
+  assert.equal(resultNote("retouch4me", [photo()]), null, "with no tool to run this computer makes the file, as the template says");
+  assert.equal(resultNote("local", [photo(HEAL)]), null);
 });
 
 test("a cloud export that is not allowed says why; our engine never waits for the server", () => {

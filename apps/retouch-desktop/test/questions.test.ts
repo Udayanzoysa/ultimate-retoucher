@@ -1,35 +1,104 @@
 import assert from "node:assert/strict";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { applyQuestion, leaveGuard, premiumQuestion, quitQuestion, saveBackQuestion, signOutQuestion, type Question } from "../src/main/questions.ts";
+import { PROCESSING_NAMES } from "../src/renderer/processing-names.ts";
 import { reasonText } from "../src/shared/catalogue.ts";
 
-test("Save back asks before it replaces Lightroom’s copies", () => {
-  assert.deepEqual(saveBackQuestion(3, []), {
+/** A folder on this computer, and the photos of these names in it as the main process has them: `path` is the file Save back replaces. */
+const folder = (...names: string[]) => join(resolve("/"), ...names);
+const photosIn = (where: string, ...names: string[]) =>
+  names.map((name) => ({ path: join(where, name), snapshotPath: join(folder("app data", "snapshots", "id"), name) }));
+const numbered = (n: number) => Array.from({ length: n }, (_, i) => `IMG_${i + 1}-Edit.tif`);
+
+const REPLACED = "These files themselves are replaced:";
+const ORIGINALS = "If one of them is your original, press Cancel and use Export, which makes a new file.";
+const STANDARD = "Processing: Standard, on this computer.";
+
+test("Save back names the file and its folder, says that this file itself is replaced, and what to do with an original", () => {
+  const ana = folder("Weddings", "Ana");
+  assert.deepEqual(saveBackQuestion(photosIn(ana, "Wedding-001.tif"), []), {
     type: "question",
     title: "Save back to Lightroom",
-    message: "Replace 3 photos in Lightroom with the copies here?",
-    detail: "Processing: Ultimate Retoucher, on this computer. Lightroom’s copy of each photo is overwritten.",
+    message: "Replace this file with the photo from Ultimate Retoucher?",
+    detail: [
+      "This file itself is replaced:",
+      ana,
+      "•  Wedding-001.tif",
+      "",
+      "If this is your original, press Cancel and use Export, which makes a new file.",
+      "",
+      STANDARD,
+    ].join("\n"),
     buttons: ["Save back", "Cancel"],
     defaultId: 1,
     cancelId: 1,
     noLink: true,
   });
-  const many = saveBackQuestion(1200, [{ id: "heal", reason: "amount_zero", photos: 1100 }]);
-  assert.match(`${many.message} ${many.detail}`, /^Replace 1,200 photos .*Heal, 1,100 photos\./s);
-  assert.equal(saveBackQuestion(1, []).message, "Replace 1 photo in Lightroom with the copy here?");
+  assert.equal(STANDARD, `Processing: ${PROCESSING_NAMES.local}, on this computer.`, "the name the window uses");
+});
+
+test("Save back names the files of several photos under their folders", () => {
+  const [ana, masters] = [folder("Weddings", "Ana"), folder("Masters")];
+  const [one, two] = photosIn(ana, "IMG_7-Edit.tif", "IMG_8-Edit.tif");
+  const question = saveBackQuestion([one!, ...photosIn(masters, "Album.psd"), two!], []);
+  assert.equal(question.message, "Replace these 3 files with the photos from Ultimate Retoucher?");
+  assert.equal(question.detail, [
+    REPLACED, ana, "•  IMG_7-Edit.tif", "•  IMG_8-Edit.tif", masters, "•  Album.psd", "", ORIGINALS, "", STANDARD,
+  ].join("\n"));
+});
+
+test("Save back of many photos names 8 files and says how many more", () => {
+  const ana = folder("Weddings", "Ana");
+  const question = saveBackQuestion(photosIn(ana, ...numbered(1200)), []);
+  assert.equal(question.message, "Replace these 1,200 files with the photos from Ultimate Retoucher?");
+  assert.equal(question.detail, [
+    REPLACED, ana, ...numbered(8).map((name) => `•  ${name}`), "•  and 1,192 more", "", ORIGINALS, "", STANDARD,
+  ].join("\n"));
+  assert.ok(!saveBackQuestion(photosIn(ana, ...numbered(8)), []).detail!.includes("more"), "8 files are all named");
+});
+
+test("Save back never hides a folder behind the files of another one", () => {
+  // An original from another folder at the end of a long list is what the customer must see.
+  const [ana, masters] = [folder("Weddings", "Ana"), folder("Masters")];
+  assert.equal(saveBackQuestion([...photosIn(ana, ...numbered(30)), ...photosIn(masters, "Album.psd")], []).detail, [
+    REPLACED, ana, ...numbered(7).map((name) => `•  ${name}`), "•  and 23 more", masters, "•  Album.psd", "", ORIGINALS, "", STANDARD,
+  ].join("\n"));
+  // Of more than 5 folders the rest is counted: the box must fit a small screen.
+  const folders = Array.from({ length: 10 }, (_, i) => folder("Shoots", `Day ${i + 1}`));
+  assert.equal(saveBackQuestion(folders.flatMap((where) => photosIn(where, "a.tif", "b.tif")), []).detail, [
+    REPLACED,
+    ...folders.slice(0, 3).flatMap((where) => [where, "•  a.tif", "•  b.tif"]),
+    ...folders.slice(3, 5).flatMap((where) => [where, "•  a.tif", "•  and 1 more"]),
+    "and 10 more files in 5 other folders", "", ORIGINALS, "", STANDARD,
+  ].join("\n"));
+  assert.match(saveBackQuestion(folders.slice(0, 6).flatMap((where) => photosIn(where, "a.tif")), []).detail!, /\nand 1 more file in 1 other folder\n/);
+});
+
+test("Save back shortens a very long name or folder in its middle, so its start and its end can be read", () => {
+  const where = folder("Clients", ...Array.from({ length: 9 }, (_, i) => "x".repeat(25) + i), "Selects");
+  const [, long, name] = saveBackQuestion(photosIn(where, `Ana and Ravi ${"📷".repeat(100)}-Edit-2.tif`), []).detail!.split("\n");
+  assert.equal([...long!].length, 100);
+  assert.ok(long!.startsWith(folder("Clients", "xxx")) && long!.includes("…") && long!.endsWith(join("x8", "Selects")), long);
+  assert.equal([...name!].length, "•  ".length + 55);
+  assert.match(name!, /^•  Ana and Ravi 📷+…📷+-Edit-2\.tif$/u);
+  // Names that fit are left as they are.
+  const fits = `${"n".repeat(51)}.tif`;
+  assert.ok(saveBackQuestion(photosIn(folder("Ana"), fits), []).detail!.includes(`•  ${fits}\n`));
 });
 
 test("Save back says which ticked tools will not be applied, with the reason", () => {
-  assert.equal(saveBackQuestion(3, [
-    { id: "heal", reason: "amount_zero", photos: 1 }, { id: "mattifier", reason: "not_on_engine", photos: 3 }, { id: "fabric", reason: "no_marks", photos: 2 },
+  assert.equal(saveBackQuestion(photosIn(folder("Ana"), "a.tif", "b.tif", "c.tif"), [
+    { id: "heal", reason: "amount_zero", photos: 1 }, { id: "mattifier", reason: "not_on_engine", photos: 3 }, { id: "fabric", reason: "no_marks", photos: 1200 },
   ]).detail, [
-    "Processing: Ultimate Retoucher, on this computer. Lightroom’s copy of each photo is overwritten.",
+    REPLACED, folder("Ana"), "•  a.tif", "•  b.tif", "•  c.tif", "", ORIGINALS, "", STANDARD,
     "",
     "Ticked, but not applied:",
     `Heal, 1 photo. ${reasonText("amount_zero")}`,
-    `Mattifier, 3 photos. ${reasonText("not_on_engine")}`,
-    `Fabric, 2 photos. ${reasonText("no_marks")}`,
+    "Mattifier, 3 photos. Not available with Standard processing yet.",
+    `Fabric, 1,200 photos. ${reasonText("no_marks")}`,
   ].join("\n"));
+  assert.equal(PROCESSING_NAMES.local, "Standard", "one name for the processing in this box");
 });
 
 test("Apply to many photos asks first and says what is kept", () => {
@@ -158,10 +227,12 @@ test("a question that can't be shown keeps the app open and is logged", async ()
   assert.equal(asks, 2);
 });
 
-test("Premium confirmation shows the quoted credit cost and uses the app's Premium name", () => {
-  assert.equal(premiumQuestion(1, false).detail, "1 Premium credit will be deducted for processing this photo. Your photo will be uploaded for processing.");
+test("Premium confirmation shows the quoted credit cost, uses the app's Premium name and says which other company gets the photo", () => {
+  assert.equal(premiumQuestion(1, false).detail,
+    "1 Premium credit will be deducted for processing this photo. Your photo will be uploaded and sent to a third-party processor (Retouch4me Cloud).");
   assert.match(premiumQuestion(2, false).detail!, /^2 Premium credits will be deducted/);
-  assert.match(premiumQuestion(0, false).detail!, /^This photo requires 0 Premium credits/);
+  assert.match(premiumQuestion(0, false).detail!, /^This photo requires 0 Premium credits\. .*third-party processor/);
+  // Simulated processing sends the photo to no other company.
   assert.equal(premiumQuestion(2, true).detail, "Test quote: 2 Premium credits. Processing is simulated in this preview.");
   assert.equal(premiumQuestion(2, false).defaultId, 1);
 });
