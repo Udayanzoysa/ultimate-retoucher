@@ -9,7 +9,10 @@
   position: sticky;
   top: 0;
   min-height: calc(100vh - 77px);
-  max-height: 100vh;
+  /* `--kept-height`: the height the panel had when Standard or Premium was pressed (held-choice.tsx). */
+  max-height: min(100vh, var(--kept-height, 100vh));
+  /* It counts at once: the rule for reduced motion gives every property a very short transition. */
+  transition-property: none;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-control) transparent;

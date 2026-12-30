@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { keptHeights, missingRoom, movedBy, type Place } from "./mode-place.ts";
+
+/** The panel’s numbers at 1366x640 with Heal open in Standard, on the photo page. */
+const heal: Place = { y: 331, top: 218, tools: 28, below: 253 };
+const place = (over: Partial<Place>): Place => ({ ...heal, ...over });
+
+test("the scroll is how far the selector left its place, down or up", () => {
+  assert.equal(movedBy(heal, place({ y: 381 })), 50);
+  assert.equal(movedBy(heal, place({ y: 273 })), -58);
+  assert.equal(movedBy(heal, heal), 0);
+});
+
+test("a part of a pixel is no move, so nothing is kept or scrolled for it", () => {
+  assert.equal(movedBy(heal, place({ y: 331.4 })), 0);
+  assert.equal(movedBy(heal, place({ y: 330.6 })), 0);
+  assert.equal(movedBy(heal, place({ y: 331.6 })) > 0, true);
+});
+
+test("a top part that got shorter keeps the height it had", () => {
+  assert.deepEqual(keptHeights(heal, place({ y: 273, top: 160 })), { top: 218, foot: 281 });
+});
+
+test("the list of tools that are on got shorter: the top part takes over what it lost", () => {
+  const now = place({ y: 243, top: 160, tools: 0 });
+  const kept = keptHeights(heal, now);
+  assert.equal(kept.top + now.tools, heal.top + heal.tools);
+});
+
+test("the list got longer: the top part gives that much back, and never less than nothing", () => {
+  assert.equal(keptHeights(heal, place({ tools: 58 })).top, 188);
+  assert.equal(keptHeights(place({ top: 20, tools: 0 }), place({ top: 20, tools: 90 })).top, 0);
+});
+
+test("free space above the foot is not counted: two places that differ only by it keep the same heights", () => {
+  // In a tall panel the foot stands at the bottom, so the free space shows only in where the selector is.
+  assert.deepEqual(keptHeights(place({ y: 700 }), place({ y: 640, top: 160 })), keptHeights(heal, place({ y: 273, top: 160 })));
+});
+
+test("what went away below the selector is kept too, or a foot at the bottom would sink", () => {
+  // The line that said why no price came is gone with the change: the foot was 45 taller.
+  const now = place({ y: 376, below: 208 });
+  assert.equal(keptHeights(heal, now).foot, now.tools + heal.below);
+});
+
+test("choosing one mode after the other keeps the same heights each time", () => {
+  const standard = heal;
+  const premium = place({ y: 273, top: 160, tools: 12 });
+  let before = standard;
+  for (let turn = 0; turn < 10; turn += 1) {
+    const now = turn % 2 ? standard : premium;
+    const kept = keptHeights(before, now);
+    before = { ...now, y: standard.y, top: Math.max(now.top, kept.top), below: Math.max(now.below, kept.foot - now.tools) };
+    assert.equal(before.top + before.tools, standard.top + standard.tools);
+    assert.equal(before.below, standard.below);
+  }
+});
+
+test("a page that cannot scroll as far as the selector sank gets that much room at its end", () => {
+  // It ends at the window’s end already: only the way itself is missing.
+  assert.equal(missingRoom(74, 844, 844), 74);
+  // It ends 175 above the window’s end: that is not scrolled either.
+  assert.equal(missingRoom(74, 1133, 958), 249);
+  // It goes on below the window, further than the way.
+  assert.equal(missingRoom(74, 844, 1000), 0);
+});

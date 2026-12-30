@@ -7,12 +7,12 @@ import { ToolSlider } from "../controls/tool-slider";
 import { cloudGate, type Capabilities, type EngineId } from "../engine/capabilities";
 import { engineChoice } from "../engine/engine-choice";
 import { modeOptions } from "../engine/mode-options";
-import { ProcessingChoice } from "../engine/processing-choice";
 import p from "../panel/panel.module.css";
 import { atDefaults, hiddenToolNotes, onCountLine, railTools, resetTool, shownTool, toolsOn } from "../rail/rail-state";
 import { Tip } from "../rail/tip";
 import styles from "../studio.module.css";
 import { selectionRequest, setEngine, setValue, toggleTool, withNewTools, type Draft, type Selection, type SelectionMode } from "./draft";
+import { HeldChoice } from "./held-choice";
 import s from "./selection.module.css";
 
 const engines: EngineId[] = ["local", "retouch4me"];
@@ -62,6 +62,7 @@ export function SelectionSection({
   children?: ReactNode;
 }) {
   const top = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
   // The tool whose chip was pressed: its settings take the focus once they are on screen.
   const awaited = useRef<string | null>(null);
   useEffect(() => {
@@ -124,13 +125,13 @@ export function SelectionSection({
           )}
         </div>
       ) : (
-        <div className={s.top}>
+        <div ref={top} className={s.top}>
           {children}
           <p className={p.description}>Choose a tool to open its settings.</p>
           {hiddenToolNotes(capabilities, draft, mode).map((line) => <p key={line} className={p.description}>{line}</p>)}
         </div>
       )}
-      <div className={s.foot}>
+      <div ref={foot} className={s.foot}>
         {tool && keepResult && children}
         <p className={s.onLine} role="status">{onCountLine(chips.length)}</p>
         {chips.length > 0 && <ul className={s.onList} aria-label="Tools on">
@@ -145,8 +146,8 @@ export function SelectionSection({
           ))}
         </ul>}
         {/* What is chosen here is for the next edit; how the edit on screen was processed is said with its result. */}
-        <ProcessingChoice label={children ? "Processing for the next edit" : "Processing"} value={draft.engine} disabled={disabled}
-          options={modeOptions({ capabilities, cloudAllowed, cloudReason })}
+        <HeldChoice view={openId} top={top} foot={foot} label={children ? "Processing for the next edit" : "Processing"}
+          value={draft.engine} disabled={disabled} options={modeOptions({ capabilities, cloudAllowed, cloudReason })}
           onChange={(engine) => onChange(setEngine(draft, capabilities, engine))} />
         <p className={p.description}>No live preview for several tools together: you get the finished {mode === "batch" ? "photos" : "photo"}.</p>
         {note && <p className={p.description}>{note}</p>}

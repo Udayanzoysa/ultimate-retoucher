@@ -1,4 +1,5 @@
-.top, .foot { display: grid; align-content: start; gap: 10px; min-width: 0; }
+/* Without transitions, also not the very short ones of the rule for reduced motion: held-choice.tsx measures right after it sets a height. */
+.top, .foot { display: grid; align-content: start; gap: 10px; min-width: 0; transition-property: none; }
 .top:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 6px; }
 .foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--color-border-subtle); }
 .reset[aria-disabled="true"], .reset[aria-disabled="true"]:hover { opacity: .52; cursor: not-allowed; }

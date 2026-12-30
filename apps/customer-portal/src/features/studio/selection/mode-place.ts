@@ -1,0 +1,27 @@
+/** Where the choice of Standard or Premium stands on screen, and the real content round it, all in CSS pixels. */
+export type Place = {
+  /** Its top edge in the window. */
+  y: number;
+  /** The height of the part on top: a tool’s settings, or the overview. */
+  top: number;
+  /** From the start of the foot to the choice: the tools that are on. The free space above the foot is in none of these. */
+  tools: number;
+  /** From the choice to the end of the foot. */
+  below: number;
+};
+
+/** How far the choice left its place, and so how far to scroll. A part of a pixel is no move. */
+export function movedBy(before: Place, now: Place): number {
+  const moved = now.y - before.y;
+  return Math.abs(moved) < 0.5 ? 0 : moved;
+}
+
+/** The least heights of the part on top and of the foot: neither the way to the choice nor what is below it gets shorter. */
+export function keptHeights(before: Place, now: Place): { top: number; foot: number } {
+  return { top: Math.max(0, before.top + before.tools - now.tools), foot: now.tools + before.below };
+}
+
+/** How much longer a page must get to be scrolled by `way` more, when its content ends at `end` in the window. */
+export function missingRoom(way: number, windowHeight: number, end: number): number {
+  return Math.max(0, way + windowHeight - end);
+}
