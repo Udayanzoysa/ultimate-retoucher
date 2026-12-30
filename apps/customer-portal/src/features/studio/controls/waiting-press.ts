@@ -6,8 +6,11 @@ export function waitingPress(waiting: boolean, press: () => void) {
   return {
     "aria-disabled": waiting || undefined,
     // The second click of a double click can come before the button is drawn as waiting.
-    onClick(event: { detail: number }) {
-      if (!waiting && event.detail < 2) press();
+    onClick(event: { detail: number; currentTarget: { focus(options: FocusOptions): void } }) {
+      if (waiting || event.detail > 1) return;
+      // Safari gives a button no focus on a mouse click or a tap, and the window gives it back only where it was.
+      event.currentTarget.focus({ preventScroll: true });
+      press();
     },
     // Enter held down also presses “Back” in the window; with the focus here again it must not ask once more.
     onKeyDown(event: { key: string; repeat: boolean; preventDefault(): void }) {

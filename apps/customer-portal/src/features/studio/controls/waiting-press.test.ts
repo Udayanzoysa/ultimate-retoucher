@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { waitingPress } from "./waiting-press.ts";
 
+/** A click on the button, which notes in `log` when the button takes the focus. */
+const click = (detail: number, log: string[] = []) => ({ detail, currentTarget: { focus: ({ preventScroll }: FocusOptions) => { log.push(preventScroll ? "focus" : "focus and scroll"); } } });
+
 /** Whether a key press goes on to press the button. */
 function goesOn(key: string, repeat: boolean) {
   let stopped = false;
@@ -12,24 +15,37 @@ function goesOn(key: string, repeat: boolean) {
 test("a press does its work, and is not marked disabled", () => {
   let pressed = 0;
   const button = waitingPress(false, () => { pressed += 1; });
-  button.onClick({ detail: 1 });
+  button.onClick(click(1));
   assert.equal(pressed, 1);
   assert.equal(button["aria-disabled"], undefined);
+});
+
+test("a press that counts takes the focus before it does its work, and scrolls nothing", () => {
+  const log: string[] = [];
+  waitingPress(false, () => { log.push("press"); }).onClick(click(1, log));
+  assert.deepEqual(log, ["focus", "press"]);
+});
+
+test("a press that does not count leaves the focus where it is", () => {
+  const log: string[] = [];
+  waitingPress(false, () => { log.push("press"); }).onClick(click(2, log));
+  waitingPress(true, () => { log.push("press"); }).onClick(click(1, log));
+  assert.deepEqual(log, []);
 });
 
 test("a key press counts as a press, the second click of a double click does not", () => {
   let pressed = 0;
   const button = waitingPress(false, () => { pressed += 1; });
-  button.onClick({ detail: 0 });
+  button.onClick(click(0));
   assert.equal(pressed, 1);
-  button.onClick({ detail: 2 });
+  button.onClick(click(2));
   assert.equal(pressed, 1);
 });
 
 test("while it waits it is marked disabled and a press does nothing", () => {
   let pressed = 0;
   const button = waitingPress(true, () => { pressed += 1; });
-  button.onClick({ detail: 1 });
+  button.onClick(click(1));
   assert.equal(pressed, 0);
   assert.equal(button["aria-disabled"], true);
 });
