@@ -47,7 +47,7 @@
 .download.blocked:hover { background: var(--color-surface-raised); border-color: var(--color-border-control); }
 
 /* Room. The names of the views and the word Download always stay. The label goes first, out of sight only: the pressed
-   view says the same thing, and a label that is news stays. */
+   version in the Versions strip still names the edit, and a label that is news stays. */
 @container (max-width: 759px) {
   .bar:has(.views) .label:not([data-busy]) { position: absolute; width: 1px; min-width: 0; height: 1px; clip-path: inset(50%); }
 }
@@ -72,4 +72,5 @@
   .group button[aria-pressed="true"] { background: Highlight; color: HighlightText; border-color: Highlight; }
   /* Without this the browser lays its own plate, as dark as the word, behind the word. */
   .group button[aria-pressed="true"] .word { forced-color-adjust: none; }
+  .download.blocked, .download.blocked:hover { color: GrayText; border-color: GrayText; }
 }

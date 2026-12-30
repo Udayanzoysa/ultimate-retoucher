@@ -62,6 +62,8 @@
     max-height: none;
     overflow-x: auto;
     scrollbar-width: thin;
+    /* The focus ring of a tile at the row’s edge is drawn whole. */
+    scroll-padding-inline: 12px;
     padding: 8px 12px;
     border-left: 0;
     border-top: 1px solid var(--color-border-subtle);
@@ -77,4 +79,7 @@
   .button[aria-expanded="true"], .button[aria-expanded="true"]:hover { background: Highlight; color: HighlightText; border-color: Highlight; }
   .dot { background: Highlight; }
   .button[aria-expanded="true"] .dot { background: HighlightText; }
+  /* Without this the browser lays its own plate, as dark as the name, behind the name. */
+  .button[aria-expanded="true"] .name { forced-color-adjust: none; }
+  .divider { background: CanvasText; }
 }

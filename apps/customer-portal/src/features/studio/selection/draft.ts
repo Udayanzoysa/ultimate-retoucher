@@ -10,7 +10,7 @@ export type Draft = { engine: EngineId; tools: Record<string, { on: boolean; val
 /** Where the ticks are made: beside one photo, or for many photos at once. */
 export type SelectionMode = "photo" | "batch";
 
-/** Whether a tool can be ticked for this engine, and the words under it when not. */
+/** Whether a tool can be switched on for this engine, and why not. */
 export function toolOffer(tool: ToolInfo, engine: EngineId, mode: SelectionMode = "photo"): { available: boolean; reason: string | null } {
   const { available, reason, needsMarks } = tool.engines[engine];
   if (!available) return { available, reason: reasonText(reason) };
