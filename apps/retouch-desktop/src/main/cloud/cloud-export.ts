@@ -82,12 +82,12 @@ const LAST_POLL_MS = 20_000;
 export const TRY_AGAIN = [5000, 15_000];
 
 const NOT_ENOUGH = "There are not enough credits for this photo. Buy credits, then try again.";
-const PRICE_CHANGED = "The price changed. Check the export box and start again.";
+export const PRICE_CHANGED = "The price changed. Check the export box and start again.";
 const NEEDS_REVIEW = "Retouch4me Cloud did not confirm this photo. Support will check it; it is not charged twice.";
 export const SUPPORT_CHECKS = "Support will check this photo.";
 const TOO_LARGE = "This photo is too large for Retouch4me Cloud.";
 const CLOUD_FAILED = "Retouch4me Cloud couldn’t finish this photo.";
-const CLOUD_CANCELLED = "This photo was cancelled in Retouch4me Cloud. Export it again to start over.";
+export const CLOUD_CANCELLED = "This photo was cancelled in Retouch4me Cloud. Export it again to start over.";
 
 /** Refusals that hold for every photo of a batch. */
 const FOR_ALL: ReadonlySet<string> = new Set([

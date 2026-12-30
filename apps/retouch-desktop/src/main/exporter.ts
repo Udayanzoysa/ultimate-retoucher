@@ -265,7 +265,7 @@ export type ExporterOptions = {
  * file that is sent and the final file. The library's rows are the queue: an item that waits is a `waiting` row, so it
  * survives a restart, after which the queue is paused until the customer resumes it. Every file is written as a part
  * file beside its target and only then gets its name. A new file never takes a name that is in use; Save back is the
- * only time a file is replaced, and only Lightroom's edit copy.
+ * only time a file is replaced: the very file the photo came from, after the customer was asked (`saveBackQuestion`).
  */
 export class Exporter {
   private readonly library: Library;
@@ -475,13 +475,14 @@ export class Exporter {
    * Runs a failed or stopped item again, on the same row and with its frozen template. Other items are left alone. An item
    * for the cloud that another account queued is refused, and stays as it is; so is one with an unsent cancel while no
    * account is known. That is looked at again right before the row waits again: the account may have gone meanwhile.
+   * `sameJob`: only the job it has is taken up. When that one fails it is said, and no new one, which costs, is made.
    */
-  async retry(exportId: string): Promise<void> {
+  async retry(exportId: string, sameJob = false): Promise<void> {
     const known = this.library.export(exportId);
     if (known) this.cloud.checkRetry(known);
     if (await this.settleStuck((row) => row.id === exportId)) this.drain();
     const row = this.library.export(exportId);
-    if (row?.status === "failed" || row?.status === "stopped") await this.requeue([row]);
+    if (row?.status === "failed" || row?.status === "stopped") await this.requeue([row], sameJob);
   }
 
   /**
@@ -731,7 +732,7 @@ export class Exporter {
    * queued meanwhile is left out. So is a .urxm item whose part files cannot be deleted: queued again, its row would
    * forget the path of the plain TIFF. Its message then says why it was not tried again.
    */
-  private async requeue(rows: ExportRow[]): Promise<void> {
+  private async requeue(rows: ExportRow[], sameJob = false): Promise<void> {
     const stuck = new Set<string>();
     for (const row of rows) {
       if (!row.partPath) continue;
@@ -742,7 +743,7 @@ export class Exporter {
     const again = rows.filter((row) => !stuck.has(row.id));
     await this.cloud.beforeRetry(again);
     this.cloud.checkRetries(again.map((row) => row.id));
-    for (const id of this.library.requeueExports(again.map((row) => row.id))) this.changed(id);
+    for (const id of this.library.requeueExports(again.map((row) => row.id), sameJob)) this.changed(id);
     if (this.cloud.held && again.some((row) => row.engine !== "local")) this.cloud.tryNow();
     this.drain();
   }
@@ -1045,7 +1046,9 @@ export class Exporter {
       // Spent only once the Save back will land (a refused one costs nothing), and before Lightroom's copy is replaced.
       await this.spend(row, photoKey);
       this.placedAs(row, copy, result.sha256);
-      await fs.rename(part, copy); // The one place where a file is replaced: Lightroom's own edit copy.
+      // The one place where a file is replaced: Lightroom's edit copy, or an original that was opened with the app from
+      // Windows, which arrives the same way. That is why the question before it names files and folders.
+      await fs.rename(part, copy);
     });
     job.part = null;
     await this.lastWrite(row, { status: "done", targetPath: copy, sha256: result.sha256, partPath: null, message: null, finishedAt: now() });

@@ -3,7 +3,7 @@ import type { AccountView, Result } from "../shared/contract.ts";
 import { accountBusy } from "./account-busy.ts";
 import { settle } from "./app.tsx";
 import {
-  creditsLine, deviceRows, devicesLine, lastCheckedLine, OFFLINE_FREE_NOTE, panelActions, planLine, stateLine, untilLine, type PanelAction,
+  creditsLine, deviceRows, devicesLine, lastCheckedLine, messageLine, OFFLINE_FREE_NOTE, panelActions, planLine, stateLine, untilLine, type PanelAction,
 } from "./account-state.ts";
 
 const { retouch } = window;
@@ -14,7 +14,7 @@ const BUTTON_WORDS: Record<PanelAction, string> = {
 
 /** The top bar's line for a licence state that needs attention; nothing for the others. Account itself is in the menu. */
 export function AccountStatus({ account }: { account: AccountView }) {
-  const line = stateLine(account.state);
+  const line = stateLine(account);
   if (line?.tone !== "warn") return null;
   return <p className="account-status" role="status" data-state={account.state} title={line.text}>{line.text}</p>;
 }
@@ -31,7 +31,8 @@ export function AccountPanel({ account, onClose }: { account: AccountView; onClo
   const until = untilLine(account);
   const devices = devicesLine(account);
   const credits = creditsLine(account);
-  const line = stateLine(account.state);
+  const line = stateLine(account);
+  const message = messageLine(account);
 
   useEffect(() => {
     const element = dialog.current;
@@ -99,7 +100,7 @@ export function AccountPanel({ account, onClose }: { account: AccountView; onClo
         {credits && <p className="account-credits">{credits.map((part) => <span key={part}>{part}</span>)}</p>}
         {account.email && <p className="muted">{lastCheckedLine(account.lastSyncAt, now)}</p>}
         {line && <p className="account-state" data-tone={line.tone}>{line.text}</p>}
-        {account.message && <p className="account-state" data-tone="warn">{account.message}</p>}
+        {message && <p className="account-state" data-tone="warn">{message}</p>}
         {rest.length > 0 && <div className="dialog-footer account-actions">{rest.map(button)}</div>}
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>

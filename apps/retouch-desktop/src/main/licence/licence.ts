@@ -18,14 +18,18 @@ import { ServerError, type ServerAnswer, type ServerLike } from "./server.ts";
 import type { SignInResult } from "./sign-in.ts";
 import {
   CLOCK_BACK,
+  COMPUTER_BLOCKED,
   CREDITS_USED,
   EXPIRED,
+  KEY_MISMATCH,
   NEEDS_SIGN_IN,
+  NO_FREE_PLACE,
   NO_KEY_STORE,
   OFFLINE_SIGN_IN,
   OFFLINE_SIGN_OUT,
   REVOKED,
   STORE_UNREADABLE,
+  placeFreeFrom,
 } from "./words.ts";
 
 export type ExportKind = "retouch" | "develop";
@@ -71,6 +75,31 @@ const REVOKING = new Set(["licence_revoked", "no_free_place", "computer_blocked"
 const WITH_MESSAGE = new Set(["no_licence", "cooldown", "app_too_old"]);
 /** Refusals that change the state only: a pressed Renew now shows them in the panel, not as an error. */
 const SHOWN_IN_STATE = new Set([...REVOKING, ...WITH_MESSAGE, "app_session_invalid", "licence_busy"]);
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "24 Dec, 09:05" in local time, up to the next whole minute; null when `value` is no time after `now`. */
+function timeAfter(now: number, value: unknown): string | null {
+  const until = typeof value === "string" ? Date.parse(value) : NaN;
+  if (!(until > now)) return null;
+  const at = new Date(Math.ceil(until / 60_000) * 60_000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${at.getDate()} ${MONTHS[at.getMonth()]}, ${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
+/**
+ * What a refusal in `REVOKING` says; null when the device was removed from the licence (`REVOKED`). `held`: this computer
+ * had a licence, so it asked to renew. A renewal never asks for a new place: "no_free_place" then means that this
+ * computer's own place was freed, not that every place is in use. The time in that answer is not said: it is the wait of
+ * the licence that place was on, and the account may have a free place on another. The next sign-in is told the right one.
+ */
+function refusedWords(error: ServerError, held: boolean, now: number): string | null {
+  if (error.code === "computer_blocked") return COMPUTER_BLOCKED;
+  if (error.code === "device_key_mismatch") return KEY_MISMATCH;
+  if (error.code !== "no_free_place" || held) return null;
+  const when = timeAfter(now, error.extras.cooldownUntil);
+  return when === null ? NO_FREE_PLACE : placeFreeFrom(when);
+}
 
 function sha256(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
@@ -400,7 +429,7 @@ export class Licence {
       case "signedOut":
         return new RetouchError("licence_required", this.#unreadable ? STORE_UNREADABLE : NEEDS_SIGN_IN);
       case "revoked":
-        return new RetouchError("licence_required", REVOKED);
+        return new RetouchError("licence_required", this.#file.message ?? REVOKED);
       case "clockBack":
         return new RetouchError("clock_back", CLOCK_BACK);
       case "expired":
@@ -739,7 +768,8 @@ export class Licence {
     if (error.code === "app_session_invalid") {
       await this.#update((f) => ({ ...f, sessionKey: null }));
     } else if (REVOKING.has(error.code)) {
-      await this.#update((f) => ({ ...f, token: null, revoked: true, requestKey: null, message: null }));
+      const now = this.#now() + this.#skew;
+      await this.#update((f) => ({ ...f, token: null, revoked: true, requestKey: null, message: refusedWords(error, f.token !== null, now) }));
     } else if (WITH_MESSAGE.has(error.code)) {
       await this.#update((f) => ({ ...f, message: error.message, requestKey: null }));
     }

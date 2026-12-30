@@ -14,7 +14,7 @@ const NO_CONNECTION = "No connection to the server. Retouch4me Cloud photos wait
 const CANCEL_WAITS = "No connection to the server. Your cancel is sent when it is back.";
 const CONNECTION_LOST = "The connection was lost while this photo was sent. Try again.";
 const CANCELLED = "Cancelled.";
-const CHARGED = "This photo was already being processed, so it is charged. Press Retry to get the result.";
+export const CHARGED = "This photo was already being processed, so it is charged. Press Retry to get the result.";
 /**
  * During the hold the server is asked whether it is there after these waits, in ms, and then each time after the last. A
  * cancel that the server has not answered is sent again after them too.

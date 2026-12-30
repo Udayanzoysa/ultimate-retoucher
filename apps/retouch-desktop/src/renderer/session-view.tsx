@@ -18,7 +18,7 @@ import { PhotoDetails, PhotoInfo } from "./photo-info.tsx";
 import { NOTHING, only, opened, picked, range, type PickHow, type Selection } from "./photo-selection.ts";
 import { RESULT_VIEW, viewFor, viewWords } from "./original-view.ts";
 import { OpenPhoto, type Box, type SettingsEdit } from "./photo-view.tsx";
-import { EMPTY_HISTORY, forget, push, redo, sameSettings, undo, type History } from "./retouch-history.ts";
+import { EMPTY_HISTORY, forget, push, sameSettings, undoOrRedo, type History } from "./retouch-history.ts";
 import { START_SIZES, type HandMode, type HandSizes } from "./marks.ts";
 import { useMenu } from "./menu-commands.ts";
 import { sessionMenu } from "./menu-state.ts";
@@ -30,6 +30,7 @@ import { DEFAULT_RETOUCH } from "../shared/retouch.ts";
 import { panelModel, parseRecipe, recipeFromModel, sameRecipe, upgradeRecipe, type RawRecipeV2 } from "../shared/raw.ts";
 import { nearestColorBand, type ColorBand } from "../shared/raw-stage-b-color.ts";
 import { RawCropDialog } from "./raw-crop-dialog.tsx";
+import { leftOutLine, newRaw } from "./raw-left-out.ts";
 import { canSampleRawScreen, pickAllowed } from "./raw-pick.ts";
 import { adjustCurveAtTone, DEFAULT_CURVE } from "../shared/raw-curve.ts";
 import { screenColorSample, screenCurveTone } from "./raw-curve-target.ts";
@@ -321,11 +322,13 @@ export function SessionView({ state, session, act, children }: { state: AppState
     if (recipe) raw.change(recipe);
   };
   const focused = photos.find((photo) => photo.id === selection.focus && selection.ids.has(photo.id)) ?? null;
-  // The selection, or every photo when nothing is selected; only ready photos can be exported or saved back.
-  const ready = (selection.ids.size > 0 ? photos.filter((photo) => selection.ids.has(photo.id)) : photos)
-    .filter((photo) => photo.status === "ready" && photo.rawWorkspace?.hasApplied !== false);
+  // The selection, or every photo when nothing is selected; only ready photos can be exported or saved back. A RAW photo
+  // needs Open in Retoucher once first: an export leaves it out, and its box says so.
+  const chosen = selection.ids.size > 0 ? photos.filter((photo) => selection.ids.has(photo.id)) : photos;
+  const ready = chosen.filter((photo) => photo.status === "ready" && !newRaw(photo));
+  const rawLeftOut = chosen.filter(newRaw);
   // Adding photos, exporting, saving back and the account are in the app's menus.
-  useMenu(sessionMenu({ lightroom, ready: editingRaw ? 0 : ready.length, checkingEngine }), {
+  useMenu(sessionMenu({ lightroom, ready: editingRaw ? 0 : ready.length, rawLeftOut: editingRaw ? 0 : rawLeftOut.length, checkingEngine }), {
     "add-photos": () => void act(retouch.addPhotos(session.id)),
     export: () => { refresh(); setExporting(true); },
     "save-back": () => void act(retouch.saveBack(ready.map((photo) => photo.id))),
@@ -334,11 +337,13 @@ export function SessionView({ state, session, act, children }: { state: AppState
 
   const drop = useFileDrop((paths) => void act(retouch.dropPaths(lightroom ? null : session.id, paths)));
   const find = lightroom ? null : (photoId: string) => void act(retouch.relinkPhoto(photoId));
-  const openPhoto = (id: string, byDoubleClick = false) => {
+  /** `then` runs once the photo has opened: not when the box about Camera RAW changes is answered with Cancel. */
+  const openPhoto = (id: string, byDoubleClick = false, then?: () => void) => {
     if (id === openId) return;
     navigate(() => {
       setOpenId(id);
       setSelection((now) => opened(now, id, byDoubleClick));
+      then?.();
     });
   };
   // Zoom in true screen pixels, never past the screen copy: scale 1 is one photo pixel per device pixel.
@@ -577,21 +582,24 @@ export function SessionView({ state, session, act, children }: { state: AppState
     },
   ));
   /**
-   * Undo or Redo: the step's photo is shown in the photo view first. Never a step of its own. While strokes are still
-   * being saved it waits for them (a fraction of a second): each becomes its Undo step first, so Undo takes back the
-   * newest one and nothing the user did before it. A stroke that fails meanwhile cancels the wait (it is taken back).
+   * Undo or Redo: the step's photo is shown in the photo view first. Never a step of its own, and nothing at all while the
+   * open photo is in Camera RAW (`undoOrRedo`). While strokes are still being saved it waits for them (a fraction of a
+   * second): each becomes its Undo step first, so Undo takes back the newest one and nothing the user did before it. A
+   * stroke that fails meanwhile cancels the wait (it is taken back).
    */
   const goBack = (way: "undo" | "redo") => strokes.whenIdle(() => {
     if (mounted.current) retouchKeys.current.goBackNow(way); // not once the session view has closed
   });
   const goBackNow = (way: "undo" | "redo") => {
-    const { history: next, step } = (way === "undo" ? undo : redo)(history.current);
-    if (!step) return;
-    history.current = next;
-    if (!photos.some((photo) => photo.id === step.photoId)) return;
-    if (openId !== step.photoId) openPhoto(step.photoId);
-    setLive(null);
-    apply(step.photoId, way === "undo" ? step.before : step.after);
+    const { open: first, history: next, step } = undoOrRedo(history.current, way, { photos, openId, rawBusy });
+    const take = () => {
+      history.current = next;
+      if (!step) return;
+      setLive(null);
+      apply(step.photoId, way === "undo" ? step.before : step.after);
+    };
+    if (first === null) take();
+    else openPhoto(first, false, take);
   };
 
   /**
@@ -767,25 +775,28 @@ export function SessionView({ state, session, act, children }: { state: AppState
           </OpenPhoto>
         )}
         {!panelHidden && (editingRaw && open ? (
-          <aside className="info retouch-panel" aria-label="Camera RAW workspace">
-            <RawHistogram url={rawScreenUrl ?? null} />
-            <fieldset className="tool-list" disabled={open.status !== "ready" || rawBusy}>
-              <RawSection raw={raw} pick={{ on: rawPick.on, can: rawPick.can, onToggle: toggleRawPick }}
-                curveTarget={curveTarget} colorTarget={colorTarget} open={rawRowOpen} onToggle={() => setRawRowOpen(!rawRowOpen)} />
-            </fieldset>
-            <div className="raw-workspace-actions">
-              {open?.rawWorkspace?.hasApplied && <button type="button" className="button" disabled={rawBusy}
-                onClick={() => void finishRaw(true)}>Return without applying</button>}
+          <aside className="info retouch-panel raw-panel" aria-label="Camera RAW workspace">
+            {/* The way on stands above the part that scrolls, so it is always in sight and covers nothing. */}
+            <div className="raw-workspace-actions raw-panel-head">
               <button type="button" className="button button-primary"
                 disabled={rawBusy || open?.status !== "ready" || !raw.shown || raw.shown.newer || raw.shown.state === "failed" || !!cropActive}
                 onClick={() => void finishRaw(false)}>
                 {rawBusy ? "Developing…" : open?.rawWorkspace?.hasApplied ? "Apply RAW changes" : "Open in Retoucher"}
               </button>
+              {open?.rawWorkspace?.hasApplied && <button type="button" className="button" disabled={rawBusy}
+                onClick={() => void finishRaw(true)}>Return without applying</button>}
             </div>
-            <details className="panel-section">
-              <summary className="section-toggle">Photo info</summary>
-              <div className="panel-section-body"><PhotoDetails photo={open} onFind={find} /></div>
-            </details>
+            <div className="raw-panel-body">
+              <RawHistogram url={rawScreenUrl ?? null} />
+              <fieldset className="tool-list" disabled={open.status !== "ready" || rawBusy}>
+                <RawSection raw={raw} pick={{ on: rawPick.on, can: rawPick.can, onToggle: toggleRawPick }}
+                  curveTarget={curveTarget} colorTarget={colorTarget} open={rawRowOpen} onToggle={() => setRawRowOpen(!rawRowOpen)} />
+              </fieldset>
+              <details className="panel-section">
+                <summary className="section-toggle">Photo info</summary>
+                <div className="panel-section-body"><PhotoDetails photo={open} onFind={find} /></div>
+              </details>
+            </div>
           </aside>
         ) : open && openValues && openSettings ? (
           <RetouchPanel photo={open} engine={engine} processing={<>
@@ -799,7 +810,7 @@ export function SessionView({ state, session, act, children }: { state: AppState
               <p className="engine-note" role="status">{!premiumTools ? "Turn on a tool to process this photo." : premium?.message ?? (premiumUrl ? "Use the eye icon to compare with the original." : "")}</p>
             </div>}
           </>}
-            settings={openSettings} cloud={openValues.cloud} tools={openTools} locked={toolsLocked(state.account.state)} lockedLine={lockedWords(state.account.state)} onAccount={() => setAccountOpen(true)} skin={skin} onFind={find}
+            settings={openSettings} cloud={openValues.cloud} tools={openTools} locked={toolsLocked(state.account.state)} lockedLine={lockedWords(state.account)} onAccount={() => setAccountOpen(true)} skin={skin} onFind={find}
             mode={handMode} sizes={handSizes} onMode={setHandMode} onSizes={setHandSizes}
             expanded={openRow} onExpanded={selectTool}
             strokeFailed={strokeFailed} maskMissing={maskIsMissing}
@@ -840,7 +851,7 @@ export function SessionView({ state, session, act, children }: { state: AppState
           if (next && !sameRecipe(crop.recipe, next)) raw.change(next);
         }} />}
       {accountOpen && <AccountPanel account={state.account} onClose={() => setAccountOpen(false)} />}
-      {exporting && <ExportDialog photos={ready} engine={engine} facts={facts} refresh={refresh} flush={rawPick.flush} account={state.account} templates={state.templates} onClose={() => setExporting(false)} />}
+      {exporting && <ExportDialog photos={ready} leftOut={leftOutLine(rawLeftOut)} engine={engine} facts={facts} refresh={refresh} flush={rawPick.flush} account={state.account} templates={state.templates} onClose={() => setExporting(false)} />}
       {drop.over && (
         <div className="drop-overlay" aria-hidden="true">
           <p>{lightroom ? "Drop to start a new session" : "Drop to add to this session"}</p>

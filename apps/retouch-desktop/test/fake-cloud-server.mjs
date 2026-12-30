@@ -26,6 +26,7 @@ const invalid = (fieldErrors) => ({ status: 400, body: { code: "validation_error
  *   (`refusal`), `"drop"` (the line is cut before anything is done), `"lose"` (it is done, but the answer is lost),
  *   `"silent"` (no answer ever comes), `"slow"` (it comes after 100 ms) or `"short"` (half of the bytes, then the line is cut);
  * - `finish(job)`: how a job ends; `polls`: how often it is still `processing` first;
+ * - `begins`: while it is false no job is begun: each stays `queued`, and can be cancelled;
  * - `down`: while it is true every request, on every route, is cut off before anything is done;
  * - `plan`, `unitCredits`, `enough`, and `endQuotes()`: the quotes given so far no longer hold;
  * - `quoteMs`: how long a quote says it holds;
@@ -36,6 +37,7 @@ export class FakeCloud {
   unitCredits = 2;
   enough = true;
   polls = 1;
+  begins = true;
   quoteMs = 1_800_000;
   down = false;
   place = true;
@@ -139,7 +141,7 @@ export class FakeCloud {
   _job({ id }) {
     const job = this.jobs.get(id);
     if (!job) return refusal(404, "not_found", "No such job.");
-    if (["queued", "processing"].includes(job.view.status)) {
+    if (job.view.status === "processing" || (job.view.status === "queued" && this.begins)) {
       job.view.status = "processing";
       if (job.left-- <= 0) this.end(id, this.finish(job));
     }

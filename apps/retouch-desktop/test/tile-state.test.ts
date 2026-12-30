@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PhotoStatus, PhotoView, QueueStatus } from "../src/shared/contract.ts";
-import { tileBadge } from "../src/renderer/tile-state.ts";
+import { tileBadge, tileTitle } from "../src/renderer/tile-state.ts";
 import { DEFAULT_RECIPE, NOTHING_REPORTED, type RawSettings } from "../src/shared/raw.ts";
 import { defaultCloudTools } from "../src/shared/cloud-tools.ts";
 import { DEFAULT_RETOUCH } from "../src/shared/retouch.ts";
@@ -46,4 +46,22 @@ test("a RAW being developed shows Developing…, a failed one Develop failed, an
   assert.equal(tileBadge(rawPhoto("ready")), null);
   assert.deepEqual(tileBadge(rawPhoto("ready", "done")), { text: "Exported", tone: "success" });
   assert.deepEqual(tileBadge({ ...rawPhoto("developing"), status: "missing" }), { text: "Missing", tone: "danger" });
+});
+
+test("a RAW photo that was never opened in Retoucher says Camera RAW when it has no other chip, and its tooltip says what to do", () => {
+  const raw = (state: RawSettings["state"], hasApplied: boolean, exportStatus: QueueStatus | null = null): PhotoView => ({ ...photo("ready", exportStatus), name: "a.cr3", format: "raw",
+    raw: { ...NOTHING_REPORTED, recipe: DEFAULT_RECIPE, recipeKey: null, camera: { make: "Canon", model: "EOS R6" }, profiles: [], state, message: null },
+    rawWorkspace: { editing: !hasApplied, hasApplied } });
+  assert.deepEqual(tileBadge(raw("ready", false)), { text: "Camera RAW", tone: "muted" });
+  assert.equal(tileBadge(raw("ready", true)), null);
+  assert.deepEqual(tileBadge(raw("ready", true, "done")), { text: "Exported", tone: "success" });
+  assert.deepEqual(tileBadge(raw("developing", false)), { text: "Developing…", tone: "muted" });
+  assert.deepEqual(tileBadge(raw("failed", false)), { text: "Develop failed", tone: "danger" });
+  assert.deepEqual(tileBadge({ ...raw("ready", false), status: "missing" }), { text: "Missing", tone: "danger" });
+
+  assert.equal(tileTitle(raw("ready", false)), "a.cr3 — Open this photo and press Open in Retoucher to retouch or export it.");
+  assert.equal(tileTitle(raw("ready", true)), "a.cr3");
+  assert.equal(tileTitle(raw("failed", false)), "a.cr3"); // Open in Retoucher is off until it is developed
+  assert.equal(tileTitle({ ...raw("ready", false), status: "missing", message: "The original isn’t where it was." }), "a.cr3 — The original isn’t where it was.");
+  assert.equal(tileTitle(photo("ready")), "a.jpg");
 });

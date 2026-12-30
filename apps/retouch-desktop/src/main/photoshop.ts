@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import { win32 } from "node:path";
 
 /** How a program ended: its exit code (-1 when it could not start or was killed) and what it printed. */
 export type RunResult = { code: number; stdout: string };
@@ -39,18 +40,25 @@ export const runProgram: Run = (command, args, options = {}) =>
  * - Mac: the bundle id, without checking. Looking the app up would need Spotlight or Launch Services
  *   (`open -Ra` also shows Finder), so `openInPhotoshop` lets `open -b` say whether it is there.
  */
-export async function findPhotoshop(platform: NodeJS.Platform, run: Run): Promise<string | null> {
+export async function findPhotoshop(platform: NodeJS.Platform, run: Run, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
   if (platform === "darwin") return PHOTOSHOP_BUNDLE_ID;
   if (platform !== "win32") return null;
-  const { code, stdout } = await run("reg", ["query", APP_PATHS_KEY, "/ve"]);
+  // By full path: a program found by name may come from the current folder.
+  const reg = win32.join(env.SystemRoot ?? "C:\\Windows", "System32", "reg.exe");
+  const { code, stdout } = await run(reg, ["query", APP_PATHS_KEY, "/ve"]);
   if (code !== 0) return null;
   const value = /\sREG_SZ[ \t]+(.+?)\s*$/m.exec(stdout)?.[1]?.replace(/^"(.*)"$/, "$1");
   return value && /\.exe$/i.test(value) ? value : null;
 }
 
 /** Opens the files in Photoshop. "missing" when Photoshop is not installed or would not start. */
-export async function openInPhotoshop(files: string[], platform: NodeJS.Platform, run: Run): Promise<"opened" | "missing"> {
-  const photoshop = await findPhotoshop(platform, run);
+export async function openInPhotoshop(
+  files: string[],
+  platform: NodeJS.Platform,
+  run: Run,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<"opened" | "missing"> {
+  const photoshop = await findPhotoshop(platform, run, env);
   if (!photoshop) return "missing";
   const { code } = platform === "darwin"
     ? await run("open", ["-b", photoshop, ...files])

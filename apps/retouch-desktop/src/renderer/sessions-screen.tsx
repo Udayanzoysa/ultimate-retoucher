@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { NO_SESSION_MENU, type AppState, type SessionSummary } from "../shared/contract.ts";
 import { photoCount, type Act } from "./app.tsx";
 import { ENGINE_WORDS } from "./engine-words.ts";
@@ -77,8 +77,9 @@ export function NameField({ name, label, onSave, onDone }: {
   );
 }
 
-function SessionRow({ session, act }: { session: SessionSummary; act: Act }) {
+export function SessionRow({ session, act }: { session: SessionSummary; act: Act }) {
   const [mode, setMode] = useState<"idle" | "rename" | "remove">("idle");
+  const question = useId();
   const open = () => void act(retouch.openSession(session.id));
   return (
     <li className="session-row" data-kind={session.kind} onDoubleClick={mode === "idle" ? open : undefined}>
@@ -91,10 +92,11 @@ function SessionRow({ session, act }: { session: SessionSummary; act: Act }) {
           {photoCount(session.photoCount)}
           {session.kind === "lightroom" && <span className="tag">Lightroom</span>}
         </p>
+        {/* Under the name, where it can take more lines: beside the buttons it would push the name out of the row. */}
+        {mode === "remove" && <p id={question} className="muted">Remove this session? Its retouching is deleted and can’t be brought back. Exports that are not finished are stopped. The photos stay on your disk.</p>}
       </div>
       {mode === "remove" ? (
-        <div className="row-actions" role="group" aria-label="Remove this session">
-          <span className="muted">Remove this session? The photos stay on your disk.</span>
+        <div className="row-actions" role="group" aria-label="Remove this session" aria-describedby={question}>
           <button type="button" className="button" onClick={() => void act(retouch.removeSession(session.id))}>Remove</button>
           <button type="button" className="button button-quiet" onClick={() => setMode("idle")}>Cancel</button>
         </div>

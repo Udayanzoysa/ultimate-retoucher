@@ -17,6 +17,7 @@ import { ServerError, type ServerLike } from "../src/main/licence/server.ts";
 import { poolOf } from "./export-world.ts";
 import { FakeLicenceServer, fakeBox } from "./licence-fixtures.ts";
 import type { ExportRow, PhotoChange, PhotoRow } from "../src/main/library.ts";
+import { saveBackQuestion } from "../src/main/questions.ts";
 import { RawCopies } from "../src/main/raw-copies.ts";
 import { READY_MADE } from "../src/main/templates.ts";
 import { urxmPartFor } from "../src/main/urxm-export.ts";
@@ -676,6 +677,21 @@ test("save back replaces Lightroom’s copy and records what was written", setup
   assert.equal(call!.options.priority, "background");
   assert.deepEqual(readdirSync(lightroom), ["IMG_1-Edit.tif"]);
   assert.deepEqual(w.after, []);
+}));
+
+test("the question of Save back names the very files that are replaced, also an original that arrived like Lightroom’s copy", setup(async (w) => {
+  // "Open with" in Windows and Lightroom's Edit in arrive the same way: nothing tells the two apart but their names.
+  const copy = lightroomPhoto(w, join(w.dir, "Lightroom"), "IMG_1-Edit.tif");
+  const original = lightroomPhoto(w, join(w.dir, "Masters"), "Wedding-001.tif");
+
+  const { detail } = saveBackQuestion(w.exporter.saveBackPhotos([copy.id, original.id]), []);
+  const batchId = w.exporter.saveBack([copy.id, original.id]);
+  await w.exporter.idle();
+
+  const [, ...named] = detail!.split("\n\n")[0]!.split("\n");
+  assert.deepEqual(named, [join(w.dir, "Lightroom"), "•  IMG_1-Edit.tif", join(w.dir, "Masters"), "•  Wedding-001.tif"]);
+  assert.deepEqual(rows(w, batchId).map((row) => [row.status, row.targetPath]), [["done", copy.path], ["done", original.path]]);
+  assert.equal(text(original.path), "out:snapshot Wedding-001.tif", "the file that was named is the one replaced");
 }));
 
 test("a Save back that had replaced Lightroom’s copy when the app crashed is done after recover", setup(async (w) => {

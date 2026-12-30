@@ -410,6 +410,10 @@ button.tool-name:hover:not(:disabled) { border-color: var(--color-border-control
   .editor-icon, .retouch-panel .button, .view-bar .button { transition: background-color .14s ease, border-color .14s ease, color .14s ease; }
 }
 .raw-workspace-actions .button { flex: 1 0 auto; }
+/* The Camera RAW panel: its buttons stay at the top, and only the part under them scrolls (a control that gets the focus with room for its ring) */
+.info.raw-panel { overflow: hidden; }
+.raw-panel-head { flex: none; border-bottom: 1px solid var(--color-border-subtle); }
+.raw-panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scroll-padding-block: 8px; }
 .raw-leave-dialog h2 { margin: 14px 16px 0; }
 .raw-session-action { display: flex; align-items: center; justify-content: space-between; }
 .raw-histogram { height: 54px; width: calc(100% - 28px); margin: 12px 14px 0; flex-shrink: 0; fill: var(--color-accent); background: var(--color-chrome); border: 1px solid var(--color-border-subtle); border-radius: 5px; }

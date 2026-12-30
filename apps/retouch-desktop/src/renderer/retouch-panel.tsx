@@ -305,13 +305,15 @@ export function RetouchPanel({
         {!inCloud && expanded === "skinMask" && <SkinMaskSection skin={skin} open={expanded === "skinMask"} onToggle={() => onExpanded(expanded === "skinMask" ? null : "skinMask")} />}
       </fieldset>
       <div className="apply-tools" role="group" aria-label="Apply to other photos">
-        <button type="button" className="button button-small" disabled={cannotApply(apply.all)} title={apply.all.refusal ?? undefined}
+        <button type="button" className="button button-small" disabled={cannotApply(apply.all)} title={apply.all.refusal ?? apply.all.leftOut ?? undefined}
           onClick={() => apply.onApply("all")}>Apply to all photos</button>
         {apply.selected && (
-          <button type="button" className="button button-small" disabled={cannotApply(apply.selected)} title={apply.selected.refusal ?? undefined}
+          <button type="button" className="button button-small" disabled={cannotApply(apply.selected)} title={apply.selected.refusal ?? apply.selected.leftOut ?? undefined}
             onClick={() => apply.onApply("selected")}>{selectedLabel(apply.selected)}</button>
         )}
         {tooMany && <p className="tool-note">{tooMany}</p>}
+        {/* The other photos hold the selected ones, so this line speaks for both buttons; each has its own number in its tooltip. */}
+        {apply.all.leftOut && <p className="tool-note">{apply.all.leftOut}</p>}
         <p className="tool-note" role="status">{apply.line}</p>
       </div>
       <section className="panel-section">

@@ -1,6 +1,7 @@
 import { CATALOGUE, toolEntry, type CatalogueToolId, type EngineId, type ReasonCode } from "../shared/catalogue.ts";
 import { PROCESSING_NAMES } from "./processing-names.ts";
 import { NO_PRICE, type AccountView, type EngineFacts, type PhotoView, type TemplateBody } from "../shared/contract.ts";
+import { PREMIUM_PROCESSOR } from "../shared/premium-words.ts";
 import { resolveSelection, storedValues, toolsSummary } from "../shared/selection.ts";
 import { COMPRESSION_NAMES, SPACE_NAMES } from "../shared/template-words.ts";
 
@@ -16,7 +17,22 @@ export type ExportStart = {
 };
 type Fact = { label: string; value: string };
 
-const PLACES: Record<EngineId, string> = { local: "on this computer", retouch4me: "sent after you start" };
+/** Whether a tool will run on the photo. With none it is only exported, on this computer, also in a Premium session. */
+const runs = ({ retouch, cloudTools }: ExportStart["photos"][number], engine: EngineId): boolean => resolveSelection(retouch, cloudTools, engine).tools.length > 0;
+
+/**
+ * What processes the photos, and where: of a Premium export only the photos with tools leave this computer. Until the
+ * server says that it only simulates Premium, the other company is named.
+ */
+function processingLine({ engine, photos, facts }: ExportStart): string {
+  const name = PROCESSING_NAMES[engine];
+  if (engine === "local") return `${name}, on this computer`;
+  const sent = facts?.cloud.simulated ? "sent after you start" : `sent to ${PREMIUM_PROCESSOR} after you start`;
+  const withTools = photos.filter((photo) => runs(photo, engine)).length;
+  if (withTools === photos.length) return `${name}, ${sent}`;
+  return withTools > 0 ? `${name}: only photos with tools are ${sent}` : `${name}: no tools will run, so the export is made on this computer`;
+}
+
 /** Why a ticked tool does nothing on a photo, as the end of a line. */
 const SKIPPED: Partial<Record<ReasonCode, string>> = { no_marks: "no clothes are marked", amount_zero: "it is set to 0" };
 const OFFLINE_PRICE = "The price is shown when you are online.";
@@ -63,16 +79,15 @@ function toolLines({ engine, photos }: ExportStart): string[] {
 export const shownPrice = (engine: EngineId, facts: EngineFacts | null): number | null =>
   engine === "local" ? null : facts?.pricing?.credits[engine] ?? null;
 
-/** What the file from this engine does not have, or null. */
-export const resultNote = (engine: EngineId): string | null =>
-  engine === "local" ? null : "Premium results are 8-bit sRGB and carry no camera data.";
+/** What the files from this engine do not have, or null. A photo with no tool to run gets its file from this computer. */
+export const resultNote = (engine: EngineId, photos: ExportStart["photos"]): string | null =>
+  engine === "local" || !photos.some((photo) => runs(photo, engine)) ? null : "Premium results are 8-bit sRGB and carry no camera data.";
 
 /** What the export will cost, and what the customer has: offline that is only the credits kept on this computer. */
 function creditsLine({ engine, photos, facts, online, account }: ExportStart): string {
   const offline = !online || facts?.fresh === false;
-  const runs = (photo: ExportStart["photos"][number]) => resolveSelection(photo.retouch, photo.cloudTools, engine).tools.length > 0;
   if (engine === "local") {
-    const credits = photos.filter((photo) => !photo.paid && runs(photo)).length;
+    const credits = photos.filter((photo) => !photo.paid && runs(photo, engine)).length;
     // Copies of one photo are paid once, and only the main process can tell them: with 2 or more photos it is the most.
     const cost = `${credits > 1 ? "up to " : ""}${count(credits, "credit")}`;
     // The credits kept on this computer are not part of the balance.
@@ -83,7 +98,7 @@ function creditsLine({ engine, photos, facts, online, account }: ExportStart): s
   const each = shownPrice(engine, facts);
   if (!pricing || each === null) return facts?.cloud.allowed ? NO_PRICE : OFFLINE_PRICE;
   return [
-    `Uses ${count(each, "credit")} for each retouched photo: ${count(each * photos.filter(runs).length, "credit")}.`,
+    `Uses ${count(each, "credit")} for each retouched photo: ${count(each * photos.filter((photo) => runs(photo, engine)).length, "credit")}.`,
     ...(account.balance === null || offline ? [] : [`You have ${account.balance.toLocaleString("en-US")}.`]),
     ...(pricing.simulated ? ["Simulated billing."] : []),
   ].join(" ");
@@ -99,9 +114,11 @@ export function startRefusal(engine: EngineId, facts: EngineFacts | null): strin
   return shownPrice(engine, facts) === null ? NO_PRICE : null;
 }
 
-/** The line under Retouch4me Cloud in the panel. `checking`: the choice of it is with the server now. */
+/** The line under Premium in the panel. `checking`: the choice of it is with the server now. */
 export const cloudNote = (facts: EngineFacts | null, checking: boolean): string =>
-  startRefusal("retouch4me", checking ? null : facts) ?? "Confirm the Premium credit cost before your photo is uploaded.";
+  startRefusal("retouch4me", checking ? null : facts) ?? (facts?.cloud.simulated
+    ? "Confirm the Premium credit cost before your photo is uploaded."
+    : `Premium sends your photo to ${PREMIUM_PROCESSOR} after you confirm the credit cost.`);
 
 /** Whether Export can be opened: not while a choice of the engine is being checked. */
 export const canOpenExport = (photos: number, checking: boolean): boolean => photos > 0 && !checking;
@@ -118,7 +135,7 @@ export function exportFacts(body: TemplateBody, start: ExportStart): Fact[] {
   const sizeText = size.mode === "full" ? "Full size"
     : size.mode === "long-edge" ? `${size.pixels} px long edge` : `${size.megapixels} megapixels`;
   return [
-    { label: "Processing", value: `${PROCESSING_NAMES[start.engine]}, ${PLACES[start.engine]}` },
+    { label: "Processing", value: processingLine(start) },
     { label: "Tools", value: toolLines(start).join("\n") },
     { label: "Credits", value: creditsLine(start) },
     { label: "Folder", value: body.folder.mode === "beside" ? "Beside each original" : body.folder.path },
