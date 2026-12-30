@@ -77,6 +77,8 @@
 
 .signupLink {
   padding: 6px 8px;
+  border: 0;
+  background: transparent;
   font-size: 13px;
   font-weight: 600;
   color: var(--color-text-muted);
@@ -92,7 +94,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   padding: 8px 24px;
+  border: 0;
   border-radius: 9999px;
   background: var(--color-accent);
   color: var(--color-on-accent);
@@ -152,8 +156,12 @@
   gap: 8px;
 }
 
-.navMobile a {
+.navMobile a,
+.navMobile button {
   padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  text-align: left;
   font-size: 14px;
   font-weight: 600;
   color: var(--color-text);

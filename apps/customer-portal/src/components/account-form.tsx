@@ -94,11 +94,11 @@ export function AccountForm({ mode, uid, token }: { mode: Mode; uid?: string; to
     }
   }
 
-  if (complete) return <div className="account-form"><div className="auth-complete-icon"><MailCheck size={25} /></div><h1>{mode === "forgot" ? "Check your inbox" : "Password changed"}</h1><p>{mode === "forgot" ? "If this email belongs to a studio account, a reset link will arrive shortly." : "You can now sign in with your new password."}</p><Link className="button button-mint auth-submit" href="/login">Back to sign in <ArrowRight size={17} /></Link></div>;
+  if (complete) return <div className="account-form"><div className="auth-complete-icon"><MailCheck size={25} /></div><h1>{mode === "forgot" ? "Check your inbox" : "Password changed"}</h1><p>{mode === "forgot" ? "If this email belongs to a studio account, a reset link will arrive shortly." : "You can now sign in with your new password."}</p><Link className="button button-mint auth-submit" href="/?auth=signin">Back to sign in <ArrowRight size={17} /></Link></div>;
 
   return (
     <div className="account-form">
-      {(mode === "forgot" || mode === "reset") && <Link className="auth-back" href="/login"><ArrowLeft size={16} /> Back to sign in</Link>}
+      {(mode === "forgot" || mode === "reset") && <Link className="auth-back" href="/?auth=signin"><ArrowLeft size={16} /> Back to sign in</Link>}
       <h1>{current.title}</h1><p>{current.subtitle}</p>
       {Boolean(error) && <ErrorNotice error={error} />}
       <form method="post" onSubmit={submit} onChange={(event) => {

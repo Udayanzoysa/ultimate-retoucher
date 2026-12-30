@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AuthTrigger } from "@/components/auth-modal";
 import { freeAccessItems } from "./catalog-data";
 import styles from "./homepage.module.css";
 
@@ -43,9 +43,9 @@ export function FreeAccessShowcase() {
                     <p className={styles.floatingReserveText}>Claim your slot before this batch closes.</p>
                   </div>
                 </div>
-                <Link href="/register" className={styles.reservePillBtn}>
+                <AuthTrigger mode="register" className={styles.reservePillBtn}>
                   Reserve Your Slot
-                </Link>
+                </AuthTrigger>
               </div>
             </div>
 

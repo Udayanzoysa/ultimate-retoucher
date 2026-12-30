@@ -4,6 +4,7 @@ import { ArrowUpRight, CheckCircle2, Download, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppearanceMenu } from "./appearance";
+import { AuthTrigger } from "./auth-modal";
 import { Brand } from "./brand";
 import styles from "./public-layout.module.css";
 
@@ -53,9 +54,9 @@ export function PublicLayout({
         <header className="public-header"><div className="public-frame public-bar">
           <Brand />
           <nav aria-label="Main navigation"><Link href="/tools">Tools</Link><Link href="/help">Help</Link><Link href="/support">Support</Link></nav>
-          <div className="public-account"><AppearanceMenu /><Link href="/login">Sign in</Link>{primary === "download"
+          <div className="public-account"><AppearanceMenu /><AuthTrigger mode="signin" className="public-account-link">Sign in</AuthTrigger>{primary === "download"
             ? <a className="button button-mint" href="#download"><Download size={16} aria-hidden="true" /> Download</a>
-            : <Link className="button button-mint" href="/register">Get started <ArrowUpRight size={16} /></Link>}</div>
+            : <AuthTrigger mode="register" className="button button-mint">Get started <ArrowUpRight size={16} /></AuthTrigger>}</div>
         </div></header>
         <main>{children}</main>
         <footer className="public-footer"><div className="public-frame public-bar"><Brand /><nav aria-label="Footer navigation"><Link href="/tools">Tools</Link><Link href="/help">Help</Link><Link href="/support">Support</Link></nav><small>Ultimate Retoucher</small></div></footer>
@@ -80,21 +81,21 @@ export function PublicLayout({
           <div className={styles.actions}>
             {primary === "download" ? (
               <>
-                <Link href="/login" className={styles.signupLink}>
+                <AuthTrigger mode="signin" className={styles.signupLink}>
                   Sign in
-                </Link>
+                </AuthTrigger>
                 <a className={styles.loginPill} href="#download">
                   <Download size={16} aria-hidden="true" /> Download
                 </a>
               </>
             ) : (
               <>
-                <Link href="/register" className={styles.signupLink}>
+                <AuthTrigger mode="register" className={styles.signupLink}>
                   Get started
-                </Link>
-                <Link className={styles.loginPill} href="/login">
+                </AuthTrigger>
+                <AuthTrigger mode="signin" className={styles.loginPill}>
                   Log in
-                </Link>
+                </AuthTrigger>
               </>
             )}
             <AppearanceMenu />
@@ -132,9 +133,12 @@ export function PublicLayout({
                 {item.label}
               </Link>
             ))}
-            <Link href="/register" onClick={() => setMenuOpen(false)}>
+            <AuthTrigger mode="register" onSelect={() => setMenuOpen(false)}>
               Get started
-            </Link>
+            </AuthTrigger>
+            <AuthTrigger mode="signin" onSelect={() => setMenuOpen(false)}>
+              Log in
+            </AuthTrigger>
             <Link href="/help" onClick={() => setMenuOpen(false)}>
               Help
             </Link>

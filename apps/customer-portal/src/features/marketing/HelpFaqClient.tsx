@@ -3,6 +3,7 @@
 import { ChevronDown, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { AuthTrigger } from "@/components/auth-modal";
 import { helpGuides } from "./subpages-data";
 import styles from "./subpages.module.css";
 
@@ -143,9 +144,9 @@ export function HelpFaqClient({ items }: { items: readonly HelpFaqItem[] }) {
               </p>
             </div>
             <div className={styles.heroActionsClean}>
-              <Link href="/login" className={styles.btnBannerPrimary}>
+              <AuthTrigger mode="signin" className={styles.btnBannerPrimary}>
                 Sign in
-              </Link>
+              </AuthTrigger>
               <Link href="/support" className={styles.btnBannerSecondary}>
                 Contact Support
               </Link>

@@ -59,7 +59,7 @@ export function calculateCustomPack(credits: number): {
 export const heroContent = {
   headline: "Try AI Retouching Instantly — 20 Images For Free",
   lead: "Created by photographers for photographers to deliver natural results and an effortless workflow.",
-  primaryCta: { label: "Try 20 images free", href: "/register" },
+  primaryCta: { label: "Try 20 images free", authMode: "register" as const },
   secondaryCta: { label: "Ultimate Retoucher", href: "/ultimate-retoucher" },
   heroImage: {
     src: "/landing/hero-banner.jpg",

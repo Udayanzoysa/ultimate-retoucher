@@ -1,4 +1,12 @@
-import type { Metadata } from "next";
-import { AccountForm } from "@/components/account-form";
-export const metadata: Metadata = { title: "Create your account" };
-export default function RegisterPage() { return <AccountForm mode="register" />; }
+import { redirect } from "next/navigation";
+import { authRedirectPath } from "@/components/auth-modal-state";
+
+export default async function RegisterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const next = Array.isArray(params.next) ? params.next[0] ?? null : params.next ?? null;
+  redirect(authRedirectPath("register", next));
+}

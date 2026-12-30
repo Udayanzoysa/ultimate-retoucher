@@ -3,6 +3,7 @@
 import { ArrowRight, Mail, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { AuthTrigger } from "@/components/auth-modal";
 import { supportHelpCards } from "./subpages-data";
 import styles from "./subpages.module.css";
 
@@ -193,9 +194,9 @@ export function SupportViewClient({
               <Link href="/help" className={styles.btnBannerPrimary}>
                 See Help answers
               </Link>
-              <Link href="/login" className={styles.btnBannerSecondary}>
+              <AuthTrigger mode="signin" className={styles.btnBannerSecondary}>
                 Sign in
-              </Link>
+              </AuthTrigger>
             </div>
           </div>
         </div>

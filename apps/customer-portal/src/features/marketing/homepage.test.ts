@@ -39,7 +39,7 @@ test("homepage catalog contains Stitch Landing Page data and zero legacy Founder
     assert.equal(/Founders/.test(text), false, `${file} must not mention Founders`);
   }
 
-  assert.equal(heroContent.primaryCta.href, "/register");
+  assert.equal(heroContent.primaryCta.authMode, "register");
   assert.equal(heroContent.secondaryCta.href, "/ultimate-retoucher");
   assert.equal(freeAccessItems.length, 4);
   assert.equal(compareResultCards.length, 4);

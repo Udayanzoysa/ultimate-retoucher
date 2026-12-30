@@ -3,6 +3,7 @@
 import { ArrowRight, Contrast, Palette, ScanFace, Shirt, Sparkles, SwatchBook, Target } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { AuthTrigger } from "@/components/auth-modal";
 import { toolsCatalog, type ToolCatalogEntry, type ToolFilterTag } from "./subpages-data";
 import styles from "./subpages.module.css";
 
@@ -46,10 +47,10 @@ export function ToolsCatalogClient() {
           </div>
 
           <div className={styles.heroActionsClean}>
-            <Link href="/register" className={styles.btnPrimary}>
+            <AuthTrigger mode="register" className={styles.btnPrimary}>
               <span>Open your studio</span>
               <ArrowRight size={16} aria-hidden="true" />
-            </Link>
+            </AuthTrigger>
             <a href="#processing-modes" className={styles.btnSecondary}>
               <span>Processing modes</span>
             </a>
@@ -194,9 +195,9 @@ export function ToolsCatalogClient() {
               </p>
             </div>
             <div className={styles.heroActionsClean}>
-              <Link href="/register" className={styles.btnPrimary}>
+              <AuthTrigger mode="register" className={styles.btnPrimary}>
                 Open your studio
-              </Link>
+              </AuthTrigger>
               <Link href="/ultimate-retoucher" className={styles.btnSecondary}>
                 Ultimate Retoucher (Win &amp; Mac)
               </Link>

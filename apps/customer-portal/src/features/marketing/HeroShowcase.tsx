@@ -1,5 +1,6 @@
 import { ArrowRight, CheckCircle2, Download } from "lucide-react";
 import Link from "next/link";
+import { AuthTrigger } from "@/components/auth-modal";
 import { heroContent } from "./catalog-data";
 import styles from "./homepage.module.css";
 
@@ -21,10 +22,10 @@ export function HeroShowcase() {
           <p className={styles.heroSubcopy}>{heroContent.lead}</p>
 
           <div className={styles.heroCtas}>
-            <Link href={heroContent.primaryCta.href} className={styles.heroPrimaryPill}>
+            <AuthTrigger mode={heroContent.primaryCta.authMode} className={styles.heroPrimaryPill}>
               <span>{heroContent.primaryCta.label}</span>
               <ArrowRight size={18} aria-hidden="true" />
-            </Link>
+            </AuthTrigger>
             <Link href={heroContent.secondaryCta.href} className={styles.heroSecondaryPill}>
               <Download size={18} aria-hidden="true" />
               <span>{heroContent.secondaryCta.label}</span>

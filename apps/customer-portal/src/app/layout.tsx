@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { AuthModalProvider } from "../components/auth-modal";
 import { ThemeStarter } from "../components/theme-starter";
 import { publicOrigin } from "./public-origin";
 import "../../../../packages/studio-theme/tokens.css";
@@ -16,7 +17,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head><script src="/theme-init.js" data-key="ur-appearance:customer" /></head>
-      <body><ThemeStarter />{children}</body>
+      <body>
+        <ThemeStarter />
+        <AuthModalProvider>{children}</AuthModalProvider>
+      </body>
     </html>
   );
 }
