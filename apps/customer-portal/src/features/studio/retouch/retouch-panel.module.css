@@ -64,11 +64,8 @@
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 767px) {
-  .canvasHost, .placeholder { max-height: calc(46vh - 60px); }
+  .canvasHost, .placeholder { max-height: calc(46vh - 88px); }
   [data-sticky="true"] .stage { min-height: 0; }
-}
-@media (max-width: 379px) {
-  .canvasHost, .placeholder { max-height: calc(46vh - 80px); }
 }
 @media (max-width: 767px) and (max-height: 480px) {
   [data-sticky="true"] .stage { min-height: 220px; }

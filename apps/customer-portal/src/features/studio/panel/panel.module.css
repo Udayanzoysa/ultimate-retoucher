@@ -1,5 +1,7 @@
 .panel {
   grid-area: panel;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   background: var(--color-surface);
   border-left: 1px solid var(--color-border-subtle);
@@ -7,13 +9,35 @@
   position: sticky;
   top: 0;
   min-height: calc(100vh - 77px);
-  max-height: 100vh;
+  /* `--kept-height`: the height the panel had when Standard or Premium was pressed (held-choice.tsx). */
+  max-height: min(100vh, var(--kept-height, 100vh));
+  /* It counts at once: the rule for reduced motion gives every property a very short transition. */
+  transition-property: none;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-control) transparent;
 }
 
 .title { margin: 0; padding: 14px 16px 6px; color: var(--color-text-muted); font-size: 13px; font-weight: 600; }
+.titleRow { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 10px 12px 6px 16px; }
+.titleRow > .title { flex: 1; min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text); font-size: 14px; }
+/* The body of a view. Retouch is a column with its foot at the bottom; a plain view is a grid, which does not stretch a small control. */
+.view { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 8px 12px 16px 16px; }
+.plain { display: grid; align-content: start; }
+/* How a Retouch edit stands or why it ended, in a view that is not Retouch: under the title. */
+.edit { padding: 8px 12px 2px 16px; }
+/* Beside the photo it is held at the end of the panel, so it is seen however far the view is scrolled. Only the tool list of an old edit can be longer than its 220px, and then scrolls in it. */
+@media (min-width: 768px) and (min-height: 481px) {
+  .edit { flex: none; order: 1; position: sticky; bottom: 0; z-index: 1; max-height: 220px; margin-top: auto; padding: 12px 12px 16px 16px; border-top: 1px solid var(--color-border-subtle); background: var(--color-surface); overflow-y: auto; scrollbar-width: thin; }
+  /* The panel ends where the window ends, also before the page is scrolled. A control that takes the focus stops above the box, with its ring. */
+  .panel:has(> .edit) { max-height: calc(100vh - 77px); scroll-padding-bottom: 226px; }
+  /* Its line stands for the one under the last tool. */
+  .panel:has(> .edit) > .section:last-child { border-bottom: 0; }
+}
+/* At exactly this width, an iPad held upright, the bar of the shell (51px, globals.css) stands above the studio, which has its columns already. */
+@media (width: 768px) and (min-height: 481px) {
+  .panel:has(> .edit) { min-height: calc(100vh - 128px); max-height: calc(100vh - 128px); }
+}
 
 .skeletons { display: grid; gap: 7px; padding: 0 12px 0 16px; }
 .skeletons span { display: block; height: 48px; background: var(--color-surface-raised); border-radius: 8px; animation: pulse 1.5s ease-in-out infinite alternate; }

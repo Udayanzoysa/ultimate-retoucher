@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { newIdempotencyKey } from "@founders/api-client";
 import {
-  ArrowDownToLine, ArrowLeft, ChevronDown, Coins, ImagePlus, Layers, LoaderCircle, Sparkles, X,
+  ArrowLeft, ChevronDown, Coins, ImagePlus, Layers, LoaderCircle, Sparkles, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -44,6 +44,8 @@ import { PanelSection } from "./panel/panel-section";
 import { brushEditorName, viewBarLabel } from "./panel/view-bar-label";
 import { costWords, orderTools } from "./panel/sections";
 import { StudioPanel } from "./panel/studio-panel";
+import { activeKey, panelView, pickRail, railEntries, railTools, shownTool, type RailPick } from "./rail/rail-state";
+import { ToolRail } from "./rail/tool-rail";
 import { RetouchPanel } from "./retouch/retouch-panel";
 import { applyParams, retouchStep } from "./retouch/steps";
 import { retouchTools, savesMask } from "./retouch/tools";
@@ -53,15 +55,19 @@ import { draftFromJob, emptyDraft, type Draft } from "./selection/draft";
 import { QuoteDialog } from "./selection/quote-dialog";
 import { retouchBase } from "./selection/retouch-base";
 import { SelectionResult } from "./selection/selection-result";
-import { SelectionSection } from "./selection/selection-section";
+import { SelectionSection, ToolClose } from "./selection/selection-section";
 import { jobMode, priceNote } from "./selection/selection-words";
 import { usePhotoRetouch } from "./selection/use-photo-retouch";
 import { SpotHeal } from "./spot-heal";
-import { ViewSwitch } from "./view-switch";
+import { StudioToolbar } from "./toolbar/studio-toolbar";
+import { downloadLink } from "./toolbar/toolbar-words";
 import p from "./panel/panel.module.css";
 import styles from "./studio.module.css";
 
 const fabricRetouchingCode = "FABRIC_RETOUCHING";
+
+/** The panel’s views besides Retouch, as the rail and the panel’s title name them. */
+const viewNames = { raw: SECTION_WORDS.section, more: "More tools", adjust: "Adjust" } as const;
 
 function adjustmentSignature(values: AdjustmentValues) {
   return JSON.stringify(Object.entries(values).filter(([, value]) => value !== 0).sort(([first], [second]) => first.localeCompare(second)));
@@ -133,6 +139,10 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
   const [newReference, setNewReference] = useState<StudioImage | null>(null);
   const [compareMode, setCompareMode] = useState<CompareMode>("slider");
   const [chosenSection, setSection] = useState<Section | undefined>();
+  // The rail tool whose settings Retouch shows; it is remembered while another view is on screen.
+  const [openTool, setOpenTool] = useState<string | null>(null);
+  // Whether the single tools are listed while no section is open; undefined until the customer picks in the rail.
+  const [moreListed, setMoreListed] = useState<boolean>();
   const [notice, setNotice] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [uploadProgress, setUploadProgress] = useState<{ sent: number; total: number } | null>(null);
@@ -172,6 +182,8 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
   const alive = useRef(true);
   const uploadAbort = useRef<AbortController | null>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
+  const panelId = useId();
+  const railId = useId();
 
   const catalog = useQuery({ queryKey: studioQueries.operations, queryFn: ({ signal }) => getOperations(signal) });
   const capabilities = useQuery({ queryKey: capabilitiesKey, queryFn: ({ signal }) => getCapabilities(signal) });
@@ -302,9 +314,12 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
   const selectionOperation = catalog.data?.find((tool) => tool.code === retouchSelectionCode);
   // A job of several tools; an old Cloud Retouch job is one too, shown to read only.
   const retouchJob = job?.operationCode === retouchSelectionCode || job?.operationCode === cloudRetouchCode ? job : undefined;
-  const section = chosenSection === undefined ? initialSection({
+  const startSection = initialSection({
     jobPage: Boolean(initialJobId), manualJob, retouchJob: Boolean(retouchJob), jobLoaded: Boolean(opened), developJob,
-  }) : chosenSection;
+  });
+  const pickedSection = chosenSection === undefined ? startSection : chosenSection;
+  // A Camera RAW section without a RAW photo counts as no section: Replace photo can put a JPEG where a RAW photo was.
+  const section = pickedSection === "raw" && !rawPhoto ? null : pickedSection;
   const jobAdjustments = savedAdjustments(job);
   const adjustments = manualDraft ?? jobAdjustments;
   const currentAdjustmentSignature = adjustmentSignature(adjustments);
@@ -813,7 +828,6 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
           submit.reset();
         }} />}
       {cloudOffered && !provider && <p className={styles.toolMessage}>This tool runs with Premium. Choose it above to continue.</p>}
-      {provider === "retouch4me" && <p className={styles.disclosure}>{premiumDisclosure}</p>}
       {operation.requiresReference && (
         <div className={styles.reference}>
           <span>Reference image</span>
@@ -899,6 +913,8 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
   const { baseJobId: retouchBaseJobId, blocked: retouchBlocked } = retouchBase(source, photoDevelop);
   const retouchResult = retouchJob
     && <SelectionResult job={retouchJob} capabilities={capabilities.data} cloudSpecs={cloudOperation?.cloudTools ?? []} problem={jobProblem(retouchJob)} />;
+  // Until it is completed the edit on screen says how it stands in every view: Camera RAW opens while it still runs.
+  const retouchUnfinished = Boolean(retouchJob && retouchJob.status !== "completed");
   const developing = developView && developStage === "developing" && !previewing;
   // The last ready development kept in this tab, unless the job list says it was superseded since (its file is gone);
   // else the photo's current development (after a reload, or on a superseded development's page).
@@ -937,6 +953,40 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
       : <div role="status" className={styles.centerNotice}><LoaderCircle size={24} aria-hidden="true" />{SECTION_WORDS.developing}</div>;
   }
 
+  // Until a job page’s job is known the rail is empty and the panel shows no view: a pick must not fix the section
+  // before the job’s own view is known.
+  const jobUnknown = Boolean(initialJobId && !opened);
+  const offered = { retouch: Boolean(selectionOperation || retouchJob), more: operations.length > 0 };
+  // A single tool’s job page starts in More tools and stays there when its head closes or a version is shown.
+  const listed = moreListed ?? startSection === "tool";
+  const shown = panelView(section, listed, offered);
+  const tools = selectionOperation && capabilities.data && shownDraft ? railTools(capabilities.data, shownDraft) : [];
+  const openId = shown === "retouch" && !retouchWaiting ? shownTool(openTool, tools) : null;
+  const openName = jobUnknown ? undefined : tools.find((tool) => tool.id === openId)?.name;
+  const entries = railEntries({
+    jobUnknown, raw: Boolean(rawPhoto), tools, singles: offered.more, photo: Boolean(source),
+    uploading: upload.isPending, editing: editingBlocked, waiting: Boolean(retouchWaiting), view: shown, section,
+    retouchJob: Boolean(retouchJob), manualJob, singleTool: Boolean(toolInUse), names: viewNames,
+  });
+
+  function pickPanel(pick: RailPick) {
+    const change = pickRail({ section, listed, openTool }, pick, offered);
+    if (change.closeTool) {
+      moveOnFromMask();
+      setRetouchOpen(false);
+      setSpotOpen(false);
+    }
+    setSection(change.section);
+    setMoreListed(change.listed);
+    setOpenTool(change.openTool);
+  }
+
+  /** The close button goes away with its tool’s settings, so the focus moves to that tool’s rail button first. */
+  function closeOpenTool() {
+    document.getElementById(railId)?.querySelector<HTMLElement>('[aria-expanded="true"]')?.focus();
+    setOpenTool(null);
+  }
+
   return (
     <section className={styles.studio} aria-labelledby="workspace-title">
       <header className={styles.header}>
@@ -959,15 +1009,17 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
               <button type="button" className={styles.iconButton} title="Replace photo" aria-label="Replace photo" disabled={upload.isPending || editingBlocked} onClick={() => fileInput.current?.click()}><ImagePlus size={18} /></button>
             </>
           )}
-          {output?.downloadUrl && !previewing && !spotEditing && !retouchEditing ? <a className={styles.primaryButton} href={output.downloadUrl} download><ArrowDownToLine size={16} aria-hidden="true" /><span>Download</span></a>
-            : <button type="button" className={styles.secondaryButton} aria-label="Download result" title={previewing ? "Apply adjustments before downloading" : undefined} disabled><ArrowDownToLine size={16} aria-hidden="true" /><span>Download</span></button>}
         </div>
       </header>
 
       <div className={styles.workspaceGrid}>
         <div className={styles.center}>
           <div className={styles.stageArea} data-sticky={Boolean(source) && !spotEditing}>
-          <div className={styles.viewBar}><span className={styles.viewLabel}>{developing ? SECTION_WORDS.developing : viewLabel}</span>{shownProfile === "neutral" && <span className={styles.modeTag}>{SECTION_WORDS.neutral}</span>}<div ref={setViewBarSlot} className={styles.viewTools} />{comparable && <ViewSwitch mode={compareMode} onChange={setCompareMode} {...(rawPhoto ? { originalLabel: SECTION_WORDS.cameraJpeg } : {})} />}{versionShown && job && <span className={styles.viewJob}><span className={styles.modeTag} title="How this edit was processed"><span className={styles.srOnly}>Processed with </span>{jobMode(job)}</span><JobStatusBadge status={job.status} /></span>}</div>
+          <StudioToolbar label={developing ? SECTION_WORDS.developing : viewLabel} busy={developing}
+            tag={shownProfile === "neutral" ? SECTION_WORDS.neutral : undefined} slotRef={setViewBarSlot}
+            view={comparable ? { mode: compareMode, cameraJpeg: Boolean(rawPhoto), onChange: setCompareMode } : null}
+            job={versionShown && job ? { mode: jobMode(job), status: job.status } : null}
+            download={downloadLink({ href: output?.downloadUrl, previewing, editing: spotEditing || retouchEditing })} />
           <div className={styles.canvas}>
             {active.isError && !opened ? (
               <div role="alert" className={styles.centerNotice}>
@@ -1048,16 +1100,20 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
             )}
           </div>
         </div>
-        <StudioPanel loading={catalog.isPending} failure={catalog.isError}
-          empty={!catalog.isPending && !catalog.isError && !operations.length} onRetry={() => void catalog.refetch()}>
-          {(selectionOperation || retouchJob) && (
-            <PanelSection name="Retouch" open={section === "retouch"}
-              disabled={(upload.isPending || editingBlocked) && section !== "retouch" && !retouchJob}
-              onToggle={() => clickSection({ head: "retouch" })}>
+        <ToolRail id={railId} entries={entries} active={jobUnknown ? null : activeKey(shown, openId)} controls={panelId} onPick={pickPanel} />
+        <StudioPanel id={panelId} title={jobUnknown || shown === "retouch" ? openName ?? "Retouch" : viewNames[shown]}
+          titleEnd={openName ? <ToolClose name={openName} onClose={closeOpenTool} /> : undefined}
+          loading={catalog.isPending || loadingJob} failure={catalog.isError}
+          empty={!catalog.isPending && !catalog.isError && !operations.length && !selectionOperation && !retouchJob}
+          onRetry={() => void catalog.refetch()}>
+          {!jobUnknown && shown !== "retouch" && retouchUnfinished && <div className={p.edit}>{retouchResult}</div>}
+          {!jobUnknown && shown === "retouch" && (selectionOperation || retouchJob) && (
+            <div className={p.view}>
               {retouchWaiting || !selectionOperation
                 ? <>{retouchResult}{retouchWaiting && <p className={styles.toolMessage} role="status">{retouchWaiting}</p>}</>
                 : <SelectionSection capabilities={capabilities.data} failed={capabilities.isError} onRetry={() => void capabilities.refetch()}
                   draft={shownDraft} disabled={upload.isPending || editingBlocked} rawPhoto={Boolean(rawPhoto)}
+                  openTool={openTool} onOpenTool={setOpenTool} keepResult={retouchUnfinished}
                   onChange={(next) => {
                     setSelectionDraft(next);
                     retouch.clearProblem();
@@ -1075,17 +1131,16 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
                   }}>
                   {retouchResult}
                 </SelectionSection>}
-            </PanelSection>
+            </div>
           )}
-          {rawPhoto && (
-            <PanelSection name={SECTION_WORDS.section} open={section === "raw"} disabled={upload.isPending}
-              onToggle={() => clickSection({ head: "raw" })}>
+          {!jobUnknown && shown === "raw" && rawPhoto && (
+            <div className={`${p.view} ${p.plain}`}>
               {replacedWords && <p role="status" className={styles.toolMessage}>{replacedWords}</p>}
               <CameraRawSection image={rawPhoto} params={shownParams} disabled={upload.isPending} stage={sectionStage}
                 {...(developProblem ? { failure: developProblem } : {})} onChange={changeRecipe} onRetry={retryDevelop} />
-            </PanelSection>
+            </div>
           )}
-          {operations.map((tool) => {
+          {!jobUnknown && shown === "more" && operations.map((tool) => {
             const open = section === "tool" && tool.id === operation?.id;
             return (
               <PanelSection key={tool.id} name={tool.name} cost={costWords(tool.creditCost)} costNote={priceNote(tool.creditCost, capabilities.data)} open={open}
@@ -1096,10 +1151,8 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
               </PanelSection>
             );
           })}
-          {source && (
-            <PanelSection name="Adjust" open={section === "adjust"}
-              disabled={(upload.isPending || editingBlocked) && section !== "adjust" && !manualJob}
-              onToggle={() => clickSection({ head: "adjust" })}>
+          {!jobUnknown && shown === "adjust" && source && (
+            <div className={`${p.view} ${p.plain}`}>
               <ManualAdjustments
                 values={adjustments}
                 disabled={manualBlocked}
@@ -1114,7 +1167,7 @@ export function Workspace({ initialJobId }: { initialJobId?: string }) {
                   if (manualPayload && canApplyManual) startEdit(manualPayload, manualFingerprint);
                 }}
               />
-            </PanelSection>
+            </div>
           )}
         </StudioPanel>
       </div>

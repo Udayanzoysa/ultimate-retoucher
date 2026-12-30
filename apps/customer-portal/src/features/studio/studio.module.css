@@ -57,25 +57,16 @@
 .secondaryButton:hover, .iconButton:hover { background: var(--tint); border-color: var(--color-text-muted); }
 .iconButton { width: 34px; padding: 0; flex: none; }
 .smallButton { min-height: 26px; padding: 1px 10px; font-size: 12px; }
-.studio button:disabled { opacity: .52; cursor: not-allowed; }
+/* `keepsFocus`: a button that is only marked disabled for a while, so that it does not lose the focus. */
+.studio button:disabled, .keepsFocus[aria-disabled="true"] { opacity: .52; cursor: not-allowed; }
 .creditChip { display: inline-flex; align-items: center; gap: 6px; color: var(--color-accent); font-size: 12px; font-weight: 600; background: var(--tint); padding: 8px 11px; border-radius: 999px; white-space: nowrap; }
 .creditChip:hover { background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface)); }
-.workspaceGrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "canvas panel"; min-height: calc(100vh - 77px); }
+.workspaceGrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px 56px; grid-template-areas: "canvas panel rail"; min-height: calc(100vh - 77px); }
+@media (max-width: 1160px) { .workspaceGrid { grid-template-columns: minmax(0, 1fr) 264px 48px; } }
 .center { grid-area: canvas; min-width: 0; display: flex; flex-direction: column; }
 .toolMessage { color: var(--canvas-muted); line-height: 1.45; margin: 0; font-size: 12px; }
 .toolMessage button, .previewError button { color: var(--color-accent); background: transparent; border: 0; text-decoration: underline; cursor: pointer; padding: 2px; font-size: inherit; }
 .stageArea { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.viewBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 40px; padding: 4px 10px; background: var(--color-chrome); border-bottom: 1px solid var(--color-border-subtle); }
-.viewLabel { min-width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
-.viewJob { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto; color: var(--color-text-muted); font-size: 12px; }
-.viewTools { display: flex; align-items: center; gap: 6px; }
-.viewTools:empty { display: none; }
-.viewSwitch { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.viewChoices { display: inline-flex; padding: 2px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-control); background: var(--color-surface-raised); }
-.viewChoices button { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; min-height: 26px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--color-text-muted); font-size: 12px; font-weight: 600; cursor: pointer; }
-.viewChoices button:hover { color: var(--color-text); }
-.viewChoices button[aria-pressed="true"] { background: var(--color-surface); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-border-control); }
-.viewChoices button[aria-label] { padding: 0 6px; }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .disclosure { margin: 0; padding: 6px 8px; border-left: 2px solid var(--color-accent); border-radius: 0 6px 6px 0; background: var(--color-surface-raised); font-size: 12px; line-height: 1.45; }
 .confirmation p.disclosure { margin: 9px 0; color: var(--color-text); font-size: .83rem; }
@@ -184,7 +175,6 @@
   .header { min-height: 64px; padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
   .headerTitle, .headerActions { gap: 6px; }
   .titleCopy h1 { max-width: min(39vw, 240px); }
-  .headerActions .secondaryButton span { display: none; }
   .headerActions .secondaryButton { padding-inline: 9px; }
   .workspaceGrid { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; min-height: 0; }
   .center { display: contents; }
@@ -192,8 +182,9 @@
   .stageArea[data-sticky="true"] { position: sticky; top: 0; z-index: 3; max-height: 46vh; }
   .stageArea[data-sticky="true"] .canvas { min-height: 0; flex: 1 1 auto; padding: 8px; overflow: auto; place-items: safe center; scrollbar-width: thin; scrollbar-color: var(--color-border-control) transparent; }
   .stageArea[data-sticky="true"] :is(.sliderStage, .singlePhoto img, .sideBySide img) { max-height: calc(46vh - 100px); }
-  /* Keyboard focus in the panel stops below the pinned stage. */
-  .workspaceGrid:has(.stageArea[data-sticky="true"]) aside :is(button, a, input, select, summary, textarea) { scroll-margin-top: calc(46vh + 8px); }
+  /* Keyboard focus in the panel and on a rail tile stops below the pinned stage. */
+  .workspaceGrid:has(.stageArea[data-sticky="true"]) aside :is(button, a, input, select, summary, textarea, [tabindex="-1"]),
+  .workspaceGrid:has(.stageArea[data-sticky="true"]) > [role="toolbar"] button { scroll-margin-top: calc(46vh + 8px); }
   /* One row that scrolls sideways, so a long history does not push the tools down. */
   .versionItems { scrollbar-width: thin; }
   .drop { min-height: 228px; }
@@ -204,7 +195,8 @@
   .stageArea[data-sticky="true"] { position: static; max-height: none; }
   .stageArea[data-sticky="true"] .canvas { min-height: min(45vh, 390px); flex: 1; padding: 16px; overflow: visible; place-items: center; }
   .stageArea[data-sticky="true"] :is(.sliderStage, .singlePhoto img, .sideBySide img) { max-height: 60vh; }
-  .workspaceGrid:has(.stageArea[data-sticky="true"]) aside :is(button, a, input, select, summary, textarea) { scroll-margin-top: 0; }
+  .workspaceGrid:has(.stageArea[data-sticky="true"]) aside :is(button, a, input, select, summary, textarea, [tabindex="-1"]),
+  .workspaceGrid:has(.stageArea[data-sticky="true"]) > [role="toolbar"] button { scroll-margin-top: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

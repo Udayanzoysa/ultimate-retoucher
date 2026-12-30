@@ -24,13 +24,16 @@ export function SelectionResult({ job, capabilities, cloudSpecs, problem }: {
   const mode = jobMode(job);
   const { applied = [], notApplied = [], adjustment } = job.resultDetails ?? {};
   const ended = job.status === "failed" || job.status === "cancelled";
+  const running = job.status === "queued" || job.status === "processing";
+  const line = job.status === "queued" ? "Your edit is queued."
+    : job.status === "processing" ? "Processing your photo…"
+    : job.status === "needs_review" ? `${mode} processing did not confirm this photo. Your credits are held until support settles it; you are not charged twice.`
+    : ended ? `${problem}${releasedWords(job)}` : null;
   return (
     <div className={s.result} role="group" aria-label="This edit">
       <p className={s.resultHead}>This edit</p>
-      {job.status === "queued" && <p className={styles.pending} role="status"><LoaderCircle size={16} aria-hidden="true" />Your edit is queued.</p>}
-      {job.status === "processing" && <p className={styles.pending} role="status"><LoaderCircle size={16} aria-hidden="true" />Processing your photo…</p>}
-      {job.status === "needs_review" && <p className={styles.warning} role="status">{mode} processing did not confirm this photo. Your credits are held until support settles it; you are not charged twice.</p>}
-      {ended && <p className={styles.warning} role="status">{problem}{releasedWords(job)}</p>}
+      {/* One element from start to end: a screen reader is told how the job ended because this line changes. */}
+      {line && <p className={running ? styles.pending : styles.warning} role="status">{running && <LoaderCircle size={16} aria-hidden="true" />}{line}</p>}
       {applied.length > 0 && <p>Applied: {toolsLine(applied, capabilities)}</p>}
       {notApplied.length > 0 && <p>Not applied: {skippedLine(notApplied, capabilities)}</p>}
       {oldCloudTools(job, cloudSpecs).map((tool) => <p key={tool.name}>{tool.name}: {tool.settings}</p>)}

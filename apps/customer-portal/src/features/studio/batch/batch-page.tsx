@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { creditSummaryKey } from "../api";
+import { waitingPress } from "../controls/waiting-press";
 import { displayError } from "../display-error";
 import { capabilitiesKey, engineInfo, getCapabilities } from "../engine/capabilities";
 import { QuoteDialog } from "../selection/quote-dialog";
@@ -250,8 +251,8 @@ export function BatchPage({ batchId }: { batchId: string }) {
         {open && (batch.paused
           ? <button type="button" className={styles.primaryButton} disabled={busy} onClick={() => act("resume")}>Resume</button>
           : <button type="button" className={styles.secondaryButton} disabled={busy} onClick={() => act("pause")}>Pause</button>)}
-        {failed > 0 && <button type="button" className={styles.secondaryButton} disabled={busy || Boolean(retryWait)}
-          {...(retryWait ? { "aria-describedby": retryWaitId } : {})} onClick={() => askRetry(batch)}>
+        {failed > 0 && <button type="button" className={`${styles.secondaryButton} ${styles.keepsFocus}`} disabled={(busy && !checking) || Boolean(retryWait)}
+          {...(retryWait ? { "aria-describedby": retryWaitId } : {})} {...waitingPress(checking, () => askRetry(batch))}>
           {checking ? "Checking the price…" : "Retry failed"}
         </button>}
         {open && <button type="button" className={styles.secondaryButton} disabled={busy} onClick={() => setConfirming(true)}>Cancel batch</button>}

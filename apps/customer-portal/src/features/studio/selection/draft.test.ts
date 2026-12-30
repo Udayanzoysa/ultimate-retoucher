@@ -62,7 +62,7 @@ test("a tool the server has since taken away is not sent", () => {
 test("fabric is not offered on our engine in this section", () => {
   const fabric = pro.tools.find((tool) => tool.id === "fabric")!;
   assert.deepEqual(toolOffer(fabric, "local"), {
-    available: false, reason: "Fabric with Standard needs the clothes marked. Use the Fabric tool below.",
+    available: false, reason: "Fabric with Standard needs the clothes marked. Use the Fabric tool in More tools.",
   });
   assert.deepEqual(toolOffer(fabric, "retouch4me"), { available: true, reason: null });
   assert.deepEqual(toolOffer(pro.tools.find((tool) => tool.id === "mattifier")!, "local"),

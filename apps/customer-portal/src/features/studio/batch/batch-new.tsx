@@ -6,10 +6,13 @@ import { useId, useMemo, useState } from "react";
 import { displayError } from "../display-error";
 import { capabilitiesKey, getCapabilities } from "../engine/capabilities";
 import p from "../panel/panel.module.css";
+import { StudioPanel } from "../panel/studio-panel";
+import { railKey, railTools, shownTool } from "../rail/rail-state";
+import { ToolRail } from "../rail/tool-rail";
 import { emptyDraft, type Draft, type Selection } from "../selection/draft";
 import { QuoteDialog } from "../selection/quote-dialog";
 import { createQuote, type Quote } from "../selection/selection-api";
-import { SelectionSection } from "../selection/selection-section";
+import { SelectionSection, ToolClose } from "../selection/selection-section";
 import { startProblem } from "../selection/selection-words";
 import styles from "../studio.module.css";
 import { batchKeys, createBatch } from "./batch-api";
@@ -26,9 +29,13 @@ export function BatchNew() {
   const client = useQueryClient();
   const router = useRouter();
   const nameId = useId();
+  const panelId = useId();
+  const railId = useId();
   const [name, setName] = useState(() => defaultBatchName(new Date()));
   const [picked, setPicked] = useState<File[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // The rail tool whose settings the panel shows.
+  const [openTool, setOpenTool] = useState<string | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [problem, setProblem] = useState("");
   const capabilities = useQuery({ queryKey: capabilitiesKey, queryFn: ({ signal }) => getCapabilities(signal) });
@@ -89,6 +96,16 @@ export function BatchNew() {
   }
 
   const blocked = !files.length ? "Pick photos to start." : !name.trim() ? "Give the batch a name." : undefined;
+  const shownDraft = capabilities.data ? draft ?? emptyDraft(capabilities.data) : null;
+  const tools = capabilities.data && shownDraft ? railTools(capabilities.data, shownDraft, "batch") : [];
+  const openId = shownTool(openTool, tools);
+  const openName = tools.find((tool) => tool.id === openId)?.name;
+
+  /** The close button goes away with its tool’s settings, so the focus moves to that tool’s rail button first. */
+  function closeOpenTool() {
+    document.getElementById(railId)?.querySelector<HTMLElement>('[aria-expanded="true"]')?.focus();
+    setOpenTool(null);
+  }
 
   return (
     <section className={styles.studio} aria-labelledby="batch-title">
@@ -108,19 +125,22 @@ export function BatchNew() {
           </div>}
           <PhotoNotes title="Not part of this batch" photos={refused} />
         </div>
-        <aside className={p.panel} aria-label="Retouch">
-          <h2 className={p.title}>Retouch</h2>
-          <div className={b.panelBody}>
+        <ToolRail id={railId} entries={tools.map((tool) => ({ pick: { kind: "tool", id: tool.id }, name: tool.name, on: tool.on }))}
+          active={openId ? railKey({ kind: "tool", id: openId }) : null} controls={panelId}
+          onPick={(pick) => setOpenTool(pick.id === openId ? null : pick.id)} />
+        <StudioPanel id={panelId} label="Retouch" title={openName ?? "Retouch"}
+          titleEnd={openName ? <ToolClose name={openName} onClose={closeOpenTool} /> : undefined}>
+          <div className={p.view}>
             <SelectionSection mode="batch" capabilities={capabilities.data} failed={capabilities.isError}
               onRetry={() => void capabilities.refetch()}
-              draft={capabilities.data ? draft ?? emptyDraft(capabilities.data) : null} disabled={busy}
+              draft={shownDraft} disabled={busy} openTool={openTool} onOpenTool={setOpenTool}
               onChange={(next) => {
                 setDraft(next);
                 setProblem("");
               }}
               {...(blocked ? { blocked } : {})} pricing={pricing.isPending} {...(problem && !review ? { problem } : {})} onReview={ask} />
           </div>
-        </aside>
+        </StudioPanel>
       </div>
       <QuoteDialog mode="batch" quote={review?.quote ?? null} capabilities={capabilities.data} starting={start.isPending || start.isSuccess}
         {...(problem ? { problem } : {})} onStart={confirm} onBack={() => setReview(null)} />

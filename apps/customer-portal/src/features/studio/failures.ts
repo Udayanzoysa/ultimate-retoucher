@@ -20,7 +20,7 @@ const failures: Record<string, string> = {
   retouch4me_submit_unconfirmed: "Premium processing did not take this photo. It was not charged. Start it again.",
   pro_required: "Premium is part of Pro. This photo was not processed and not charged.",
   worker_retry_exhausted: "This photo could not be processed. It was not charged.",
-  nothing_to_retouch: "The ticked tools found nothing to change in this photo.",
+  nothing_to_retouch: "The tools you switched on found nothing to change in this photo.",
   ...Object.fromEntries(["raw_unsupported", "raw_corrupt", "raw_too_large", "raw_profile", "raw_failed"]
     .map((code) => [code, developFailure(code).text])),
 };

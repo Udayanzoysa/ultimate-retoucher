@@ -20,7 +20,7 @@ test("our own engine is not called Studio", () => {
 
 test("the other reasons keep their words", () => {
   assert.equal(failed("no_face"), "No face found in this photo.");
-  assert.equal(failed("nothing_to_retouch"), "The ticked tools found nothing to change in this photo.");
+  assert.equal(failed("nothing_to_retouch"), "The tools you switched on found nothing to change in this photo.");
   assert.equal(failed("some_new_code"), "Processing failed.");
   assert.equal(failed(null), "Processing failed.");
   assert.equal(jobProblem({ status: "cancelled" }), "This edit was cancelled.");

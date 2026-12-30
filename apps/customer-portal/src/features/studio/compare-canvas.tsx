@@ -7,7 +7,7 @@ import styles from "./studio.module.css";
 
 export type CompareMode = "slider" | "side" | "original" | "result";
 
-/** The photo on the stage. Which view it shows is chosen above it, in the view bar (`ViewSwitch`). */
+/** The photo on the stage. Which view it shows is chosen above it, in the toolbar (`StudioToolbar`). */
 export function CompareCanvas({
   original,
   output,

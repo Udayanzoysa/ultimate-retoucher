@@ -10,7 +10,7 @@ export type Draft = { engine: EngineId; tools: Record<string, { on: boolean; val
 /** Where the ticks are made: beside one photo, or for many photos at once. */
 export type SelectionMode = "photo" | "batch";
 
-/** Whether a tool can be ticked for this engine, and the words under it when not. */
+/** Whether a tool can be switched on for this engine, and why not. */
 export function toolOffer(tool: ToolInfo, engine: EngineId, mode: SelectionMode = "photo"): { available: boolean; reason: string | null } {
   const { available, reason, needsMarks } = tool.engines[engine];
   if (!available) return { available, reason: reasonText(reason) };
@@ -18,7 +18,7 @@ export function toolOffer(tool: ToolInfo, engine: EngineId, mode: SelectionMode 
     const needs = `${tool.name} with Standard needs the clothes marked`;
     return {
       available: false,
-      reason: mode === "batch" ? `${needs} on each photo, so it is not part of a batch.` : `${needs}. Use the ${tool.name} tool below.`,
+      reason: mode === "batch" ? `${needs} on each photo, so it is not part of a batch.` : `${needs}. Use the ${tool.name} tool in More tools.`,
     };
   }
   return { available, reason: null };

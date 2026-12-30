@@ -1,0 +1,94 @@
+"use client";
+
+import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
+import { ProcessingChoice } from "../engine/processing-choice";
+import { keptHeights, missingRoom, movedBy, type Place } from "./mode-place";
+
+type Parts = { panel: HTMLElement; top: HTMLElement; foot: HTMLElement; choice: HTMLElement };
+
+/** The place of the choice, with what the change of mode can take from it: the panel’s height and the page’s scroll. */
+type Pressed = Place & { panelHeight: number; pageScroll: number };
+
+function measure({ panel, top, foot, choice }: Parts): Pressed {
+  const y = choice.getBoundingClientRect().top;
+  const box = foot.getBoundingClientRect();
+  return {
+    y, top: top.getBoundingClientRect().height, tools: y - box.top, below: box.bottom - y,
+    panelHeight: panel.getBoundingClientRect().height, pageScroll: document.documentElement.scrollTop,
+  };
+}
+
+/** Puts the choice back where it was pressed, before anything is painted. Gives what lets go of the heights it kept. */
+function hold(parts: Parts, before: Pressed): (() => void) | undefined {
+  const { panel, top, foot } = parts;
+  const page = document.documentElement;
+  if (!movedBy(before, measure(parts))) return undefined;
+  const keep = (heights: ReturnType<typeof keptHeights>) => {
+    top.style.minHeight = `${heights.top}px`;
+    foot.style.minHeight = `${heights.foot}px`;
+    return heights;
+  };
+  // With the height it had the panel keeps its place in the page, and what is new in it is scrolled inside it.
+  panel.style.setProperty("--kept-height", `${before.panelHeight}px`);
+  // First every height as it was: then the scroll bar is there again too, beside which the tools that are on can need
+  // a line more. Measured without it, that line would be added to the top part with every change.
+  keep(keptHeights(before, before));
+  const kept = keep(keptHeights(before, measure(parts)));
+  page.scrollTo({ top: before.pageScroll, behavior: "instant" });
+  // In one column the panel does not scroll itself, so there the page does.
+  const scroll = () => {
+    for (const scroller of [panel, page]) scroller.scrollBy({ top: movedBy(before, measure(parts)), behavior: "instant" });
+    return movedBy(before, measure(parts));
+  };
+  // Where nothing is left to scroll, the room for it is made: above the choice, or at the end.
+  const left = scroll();
+  if (left < 0) top.style.minHeight = `${top.getBoundingClientRect().height - left}px`;
+  if (left > 0) {
+    const room = getComputedStyle(panel).overflowY === "visible" ? missingRoom(left, page.clientHeight, panel.getBoundingClientRect().bottom) : left;
+    foot.style.minHeight = `${kept.foot + room}px`;
+    scroll();
+  }
+  return () => {
+    for (const part of [top, foot]) part.style.removeProperty("min-height");
+    panel.style.removeProperty("--kept-height");
+  };
+}
+
+/**
+ * Standard or Premium in the Retouch panel. What stands round the choice changes with the mode, and the row that was
+ * pressed stays where it is on screen, so that a second press lands on it again.
+ */
+export function HeldChoice({ view, top, foot, onChange, ...choice }: ComponentProps<typeof ProcessingChoice> & {
+  /** What the part on top shows: a tool, or null for the overview. What was kept for one view goes with it. */
+  view: string | null;
+  /** The part on top, and the one under it that this choice is in. */
+  top: RefObject<HTMLElement | null>;
+  foot: RefObject<HTMLElement | null>;
+}) {
+  // Set by a press only: a mode that changes for another reason moves nothing.
+  const pressed = useRef<Pressed | null>(null);
+
+  function parts(): Parts | null {
+    const [panel, set] = [foot.current?.closest("aside"), foot.current?.querySelector("fieldset")];
+    return panel && set && top.current && foot.current ? { panel, top: top.current, foot: foot.current, choice: set } : null;
+  }
+
+  // Runs before the panel’s own effect, which goes to the title when the focus is not in the panel.
+  useLayoutEffect(() => {
+    const [on, before] = [parts(), pressed.current];
+    pressed.current = null;
+    if (!on || !before) return undefined;
+    // Safari gives a radio button no focus on a mouse press.
+    const radio = on.choice.querySelector<HTMLInputElement>("input:checked");
+    if (radio !== document.activeElement) radio?.focus({ preventScroll: true });
+    return hold(on, before);
+  }, [choice.value, view]);
+
+  return (
+    <ProcessingChoice {...choice} onChange={(mode) => {
+      const on = parts();
+      pressed.current = on && measure(on);
+      onChange(mode);
+    }} />
+  );
+}
