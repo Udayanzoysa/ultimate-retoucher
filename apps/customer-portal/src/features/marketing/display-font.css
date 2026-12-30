@@ -1,8 +1,0 @@
-/* Bricolage Grotesque, variable weight (SIL Open Font License 1.1, see fonts/BricolageGrotesque-LICENSE.txt). */
-@font-face {
-  font-family: "Bricolage Grotesque";
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("./fonts/BricolageGrotesqueVariable.woff2") format("woff2");
-}

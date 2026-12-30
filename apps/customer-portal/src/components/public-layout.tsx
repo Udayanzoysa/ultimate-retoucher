@@ -1,25 +1,25 @@
 "use client";
 
-import { ArrowUpRight, Download, Menu, X } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Download, Menu, X } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppearanceMenu } from "./appearance";
 import { Brand } from "./brand";
 import styles from "./public-layout.module.css";
 
 const homepageNavLinks = [
-  { href: "/tools", label: "Tools" },
+  { href: "/#results", label: "Use for" },
+  { href: "/tools", label: "Products" },
+  { href: "/#free-access", label: "Free Products" },
   { href: "/portrait-volume", label: "Desktop App" },
-  { href: "/help", label: "Help" },
   { href: "/support", label: "Support" },
 ];
 
-function EditorialBrand() {
+function LandingBrand() {
   return (
     <Link href="/" className={styles.brandLink}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- fixed 28 px logo from public/ */}
-      <img className={styles.brandMark} src="/brand/ur-retouch-64.png" width={28} height={28} alt="" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- fixed brand logo from public/ */}
+      <img className={styles.brandMark} src="/brand/ur-retouch-64.png" width={36} height={36} alt="" />
       <span className={styles.brandName}>Ultimate Retoucher</span>
     </Link>
   );
@@ -34,7 +34,6 @@ export function PublicLayout({
   primary?: "get-started" | "download";
   variant?: "homepage" | "legacy";
 }) {
-  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const firstMobileLink = useRef<HTMLAnchorElement>(null);
@@ -65,37 +64,33 @@ export function PublicLayout({
   }
 
   return (
-    <div className={styles.homepageSurface}>
+    <div id="top" className={styles.homepageSurface}>
       <header className={styles.header}>
         <div className={styles.bar}>
-          <EditorialBrand />
+          <LandingBrand />
 
-          <nav className={styles.navDesktop} aria-label="Main navigation">
+          <nav className={styles.navDesktop} aria-label="Primary navigation">
             {homepageNavLinks.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={pathname === item.href ? "page" : undefined}
-              >
+              <Link key={item.href} href={item.href}>
                 {item.label}
               </Link>
             ))}
           </nav>
 
           <div className={styles.actions}>
-            <AppearanceMenu />
-            <Link href="/login" className={styles.signIn}>
-              Sign in
+            <Link href="/register" className={styles.signupLink}>
+              Get started
             </Link>
             {primary === "download" ? (
-              <a className={styles.cta} href="#download">
-                <Download size={15} aria-hidden="true" /> Download
+              <a className={styles.loginPill} href="#download">
+                <Download size={16} aria-hidden="true" /> Download
               </a>
             ) : (
-              <Link className={styles.cta} href="/register">
-                Get started <ArrowUpRight size={15} aria-hidden="true" />
+              <Link className={styles.loginPill} href="/login">
+                Log in
               </Link>
             )}
+            <AppearanceMenu />
             <button
               ref={menuButton}
               type="button"
@@ -130,8 +125,11 @@ export function PublicLayout({
                 {item.label}
               </Link>
             ))}
-            <Link href="/login" onClick={() => setMenuOpen(false)}>
-              Sign in
+            <Link href="/register" onClick={() => setMenuOpen(false)}>
+              Get started
+            </Link>
+            <Link href="/help" onClick={() => setMenuOpen(false)}>
+              Help
             </Link>
           </nav>
         )}
@@ -140,46 +138,61 @@ export function PublicLayout({
       <main>{children}</main>
 
       <footer className={styles.footer}>
-        <div className={styles.footerGrid}>
-          <div className={styles.footerBrand}>
-            <EditorialBrand />
-            <p>
-              Portrait retouching designed to keep skin pores and texture natural—run offline on Windows or edit and
-              compare versions in Browser Studio.
-            </p>
-            <span className={styles.footerMeta}>Ultimate Retoucher · Desktop &amp; Browser Studio</span>
+        <div className={styles.footerInner}>
+          <div className={styles.footerTop}>
+            <div className={styles.footerBrand}>
+              <LandingBrand />
+              <p className={styles.footerTagline}>
+                Studio-grade AI portrait retouching with natural skin texture, Lightroom &amp; Photoshop workflows, and offline 16-bit TIFF export.
+              </p>
+            </div>
+
+            <div className={styles.footerCols}>
+              <div className={styles.footerCol}>
+                <h3>Product</h3>
+                <ul>
+                  <li><Link href="/#results">Before &amp; After</Link></li>
+                  <li><Link href="/#live-tool">Online Live Tool</Link></li>
+                  <li><Link href="/#pricing">Pricing &amp; Credits</Link></li>
+                  <li><Link href="/#free-access">Free Access</Link></li>
+                </ul>
+              </div>
+
+              <div className={styles.footerCol}>
+                <h3>Partners</h3>
+                <ul>
+                  <li><Link href="/#partners">Darkroom Studio</Link></li>
+                  <li><Link href="/#partners">Partner Labs</Link></li>
+                  <li><Link href="/#testimonials">Testimonials</Link></li>
+                  <li><Link href="/#faq">FAQ</Link></li>
+                </ul>
+              </div>
+
+              <div className={styles.footerCol}>
+                <h3>Support</h3>
+                <ul>
+                  <li><Link href="/tools">Tools</Link></li>
+                  <li><Link href="/portrait-volume">Desktop App</Link></li>
+                  <li><Link href="/help">Help</Link></li>
+                  <li><Link href="/support">Support</Link></li>
+                </ul>
+              </div>
+            </div>
           </div>
 
-          <div>
-            <h3>Product</h3>
-            <ul>
-              <li><Link href="/tools">Tools</Link></li>
-              <li><Link href="/portrait-volume">Desktop App</Link></li>
-              <li><Link href="/help">Help</Link></li>
-              <li><Link href="/support">Support</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <h3>Studio</h3>
-            <ul>
-              <li><Link href="/workspace">Browser Studio</Link></li>
-              <li><Link href="/dashboard">Dashboard</Link></li>
-              <li><Link href="/history">Edit History</Link></li>
-            </ul>
-          </div>
-
-          <div>
-            <h3>Account</h3>
-            <ul>
-              <li><Link href="/register">Get started</Link></li>
-              <li><Link href="/login">Sign in</Link></li>
-              <li><Link href="/credits">Credits</Link></li>
-            </ul>
+          <div className={styles.footerBottom}>
+            <span>&copy; 2026 Ultimate Retoucher. All rights reserved.</span>
+            <div className={styles.footerLegal}>
+              <Link href="/help">Privacy</Link>
+              <Link href="/help">Terms</Link>
+              <span className={styles.statusOk}>
+                <CheckCircle2 size={14} aria-hidden="true" />
+                All systems operational
+              </span>
+            </div>
           </div>
         </div>
       </footer>
     </div>
   );
 }
-

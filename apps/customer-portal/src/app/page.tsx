@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { PublicLayout } from "@/components/public-layout";
-import { EcosystemSection } from "@/features/marketing/EcosystemSection";
+import { FaqAccordion } from "@/features/marketing/FaqAccordion";
+import { FreeAccessShowcase } from "@/features/marketing/FreeAccessShowcase";
 import { HeroShowcase } from "@/features/marketing/HeroShowcase";
-import { PlansAndFaq } from "@/features/marketing/PlansAndFaq";
-import { RecipePlayground } from "@/features/marketing/RecipePlayground";
-import { ToolShowcase } from "@/features/marketing/ToolShowcase";
-import "@/features/marketing/display-font.css";
+import { LiveToolSection } from "@/features/marketing/LiveToolSection";
+import { PartnersAndTestimonials } from "@/features/marketing/PartnersAndTestimonials";
+import { PricingSection } from "@/features/marketing/PricingSection";
+import { ResultsShowcase } from "@/features/marketing/ResultsShowcase";
 import styles from "@/features/marketing/homepage.module.css";
 
 export const metadata: Metadata = {
@@ -22,10 +23,12 @@ export default function HomePage() {
     <PublicLayout variant="homepage">
       <div className={styles.homepage}>
         <HeroShowcase />
-        <RecipePlayground />
-        <ToolShowcase />
-        <EcosystemSection />
-        <PlansAndFaq />
+        <FreeAccessShowcase />
+        <ResultsShowcase />
+        <LiveToolSection />
+        <PricingSection />
+        <PartnersAndTestimonials />
+        <FaqAccordion />
       </div>
     </PublicLayout>
   );
