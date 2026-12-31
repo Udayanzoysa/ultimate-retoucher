@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from "react";
 import { ProcessingChoice } from "../engine/processing-choice";
-import { keptHeights, missingRoom, movedBy, otherHeight, otherSize, outOfSight, takenBack, type Place, type Size } from "./mode-place";
+import { keptHeights, missingRoom, movedBy, otherHeight, otherSize, outOfSight, placeToHold, takenBack, type Place, type Size } from "./mode-place";
 
 type Parts = { panel: HTMLElement; top: HTMLElement; foot: HTMLElement; choice: HTMLElement };
 
@@ -84,6 +84,8 @@ export function HeldChoice({ view, top, foot, onChange, ...choice }: ComponentPr
 }) {
   // Set by a press only: a mode that changes for another reason moves nothing.
   const pressed = useRef<Pressed | null>(null);
+  // Where the last press held the choice.
+  const held = useRef<Pressed | null>(null);
 
   function parts(): Parts | null {
     const [panel, set] = [foot.current?.closest("aside"), foot.current?.querySelector("fieldset")];
@@ -111,7 +113,7 @@ export function HeldChoice({ view, top, foot, onChange, ...choice }: ComponentPr
   return (
     <ProcessingChoice {...choice} onChange={(mode) => {
       const on = parts();
-      pressed.current = on && measure(on);
+      pressed.current = held.current = on && placeToHold(held.current, measure(on));
       onChange(mode);
     }} />
   );

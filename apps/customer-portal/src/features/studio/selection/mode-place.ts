@@ -17,6 +17,15 @@ export function movedBy(before: Place, now: Place): number {
 }
 
 /**
+ * The place a press holds the choice in. The browser scrolls by whole pixels of the screen, so where the scale of the screen is
+ * not a whole number, as at 125%, the choice can stand a part of a pixel beside the place the last press held it in. It is
+ * held in that same place again, or these parts would add up. A choice that stands elsewhere is held from where it is.
+ */
+export function placeToHold<P extends Place>(last: Place | null, now: P): P {
+  return last && !movedBy(last, now) ? { ...now, y: last.y } : now;
+}
+
+/**
  * Did the browser take the page’s scroll back, because the page got shorter than it was scrolled? Then the choice can
  * stand in its place by chance, while everything outside the panel moved.
  */

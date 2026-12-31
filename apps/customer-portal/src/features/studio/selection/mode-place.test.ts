@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keptHeights, missingRoom, movedBy, otherHeight, otherSize, outOfSight, takenBack, type Place } from "./mode-place.ts";
+import { keptHeights, missingRoom, movedBy, otherHeight, otherSize, outOfSight, placeToHold, takenBack, type Place } from "./mode-place.ts";
 
 /** The panel’s numbers at 1366x640 with Heal open in Standard, on the photo page. */
 const heal: Place = { y: 331, top: 218, tools: 28, below: 253 };
@@ -16,6 +16,30 @@ test("a part of a pixel is no move, so nothing is kept or scrolled for it", () =
   assert.equal(movedBy(heal, place({ y: 331.4 })), 0);
   assert.equal(movedBy(heal, place({ y: 330.6 })), 0);
   assert.equal(movedBy(heal, place({ y: 331.6 })) > 0, true);
+});
+
+test("a press that finds the selector a part of a pixel beside its place holds it in that same place", () => {
+  // At 125% half a pixel of the screen was missing after the last choice. All but the place is as it is now.
+  const now = place({ y: 330.6, top: 268 });
+  assert.deepEqual(placeToHold(heal, now), { ...now, y: 331 });
+});
+
+test("a selector that stands elsewhere is held from where it is, and so is the first one that is pressed", () => {
+  assert.deepEqual(placeToHold(null, heal), heal);
+  // The customer scrolled in between. Half a pixel is a move here too.
+  for (const y of [271, 330.5, 331.5]) assert.deepEqual(placeToHold(heal, place({ y })), place({ y }));
+});
+
+test("where the scale of the screen is not a whole number, the parts of a pixel do not add up, however many choices", () => {
+  for (const scale of [1.25, 1.75, 2.25, 2.625, 2.75]) {
+    let [held, y]: [Place | null, number] = [null, heal.y];
+    for (let turn = 0; turn < 30; turn += 1) {
+      held = placeToHold(held, place({ y }));
+      // The browser scrolls by whole pixels of the screen, and half of one can be missing each time, always on the same side.
+      y = held.y - 0.5 / scale;
+    }
+    assert.equal(held?.y, heal.y);
+  }
 });
 
 test("a place held against itself gives the heights it has", () => {
