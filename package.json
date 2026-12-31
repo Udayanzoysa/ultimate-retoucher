@@ -5,6 +5,8 @@
   "engines": { "node": "22.x" },
   "scripts": {
     "dev:customer": "pnpm --filter customer-portal dev",
+    "dev:album": "pnpm --filter album-desktop dev",
+    "test:album": "pnpm --filter album-desktop test",
     "dev:admin": "pnpm --filter admin-portal dev",
     "build": "pnpm --filter customer-portal --filter admin-portal -r run build",
     "typecheck": "pnpm --filter customer-portal --filter admin-portal -r run typecheck"

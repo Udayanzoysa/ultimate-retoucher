@@ -2,6 +2,7 @@ packages:
   - "apps/customer-portal"
   - "apps/admin-portal"
   - "apps/retouch-desktop"
+  - "apps/album-desktop"
   - "packages/*"
 allowBuilds:
   esbuild: true

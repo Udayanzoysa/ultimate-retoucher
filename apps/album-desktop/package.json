@@ -1,0 +1,17 @@
+{
+  "name": "album-desktop",
+  "productName": "UR-Album",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "node launch.cjs",
+    "package:win": "node package-win.cjs",
+    "test": "node --test test/*.test.mjs",
+    "e2e": "node smoke.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "playwright-core": "1.65.2"
+  }
+}

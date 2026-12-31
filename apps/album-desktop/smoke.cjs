@@ -1,0 +1,95 @@
+const dep = require('./launch.cjs');
+const { _electron } = dep('playwright-core');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const assert = require('node:assert/strict');
+const os = require('node:os');
+(async()=>{
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'ur-album-test-'));
+  const album = path.join(dir,'test.uralbum');
+  const proof = path.join(dir,'proof.jpg');
+  const brand = name => path.join(__dirname,'../../packages/studio-theme/brand/'+name+'.png');
+  const files = ['ur-album','ur-retouch-256','ur-panel-256','ur-panel-64'].map(brand);
+  const env = {...process.env};
+  delete env.ELECTRON_RUN_AS_NODE;
+  const app = await _electron.launch({executablePath:process.argv[2] || dep('electron'),args:['--user-data-dir='+dir,...(process.argv[2]?[]:[__dirname])],env,timeout:30000});
+  try {
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(6500);
+    page.on('pageerror',err=>console.error(err));
+    page.on('console',msg=>{ if(msg.type()==='error') console.error(msg.text()); });
+    await app.evaluate(({dialog},paths)=>{
+      dialog.showOpenDialog = async (_win,opts)=>({filePaths:opts.properties.includes('multiSelections') ? paths.files : [paths.album]});
+      dialog.showSaveDialog = async (_win,opts)=>({filePath:opts.defaultPath.endsWith('.jpg')?paths.proof:paths.album});
+      dialog.showMessageBoxSync = ()=>1;
+    },{files,album,proof});
+    await page.waitForSelector('#strip button');
+    const snapshot = async name => {
+      if (process.env.UR_ALBUM_SCREEN_DIR) await page.screenshot({path:path.join(process.env.UR_ALBUM_SCREEN_DIR,name+'.png')});
+    };
+    await snapshot('empty');
+    await page.click('#start');
+    await page.waitForSelector('#bin button:nth-child(4)');
+    await page.dragAndDrop('#bin button:first-child','#page');
+    assert.equal(await page.locator('#used').innerText(),'1 placed');
+    await page.click('#undo');
+    assert.equal(await page.locator('#used').innerText(),'0 placed');
+    await page.click('#auto');
+    assert.equal(await page.locator('#strip button').count(),2);
+    await page.click('#layouts button:nth-child(3)');
+    await page.fill('#caption','A day to remember');
+    await page.press('#caption','Tab');
+    await page.click('#page',{position:{x:80,y:90}});
+    await page.press('#zoom','ArrowRight');
+    await page.click('#later');
+    await page.click('#earlier');
+    await page.click('#copy');
+    await page.click('#left');
+    await page.click('#delete');
+    await page.click('#undo');
+    assert.equal(await page.locator('#strip button').count(),3);
+    await page.click('#redo');
+    await page.click('#preview');
+    await page.click('#forward');
+    await page.click('#close');
+    await page.click('#prev');
+    await page.click('#save');
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Saved'));
+    const saved = JSON.parse(await fs.readFile(album,'utf8'));
+    assert.equal(saved.doc.spreads.length,2);
+    assert.equal(saved.doc.spreads[0].caption,'A day to remember');
+    assert.equal(saved.doc.spreads[0].layout,2);
+    assert.ok(saved.doc.spreads[0].photos.some(f=>f.zoom>1));
+    await page.click('#new');
+    await page.waitForSelector('#start');
+    assert.equal(await page.locator('#bin button').count(),0);
+    await page.click('#open');
+    await page.waitForFunction(()=>!document.body.classList.contains('busy'));
+    assert.equal(await page.locator('#caption').inputValue(),'A day to remember');
+    await snapshot('editor');
+    await page.click('#proof');
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('JPEG'));
+    const dims = await app.evaluate(({nativeImage},file)=>nativeImage.createFromPath(file).getSize(),proof);
+    assert.deepEqual(dims,{width:2400,height:1200});
+    await page.click('#proof');
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Choose a new'));
+    const broken = path.join(dir,'broken.uralbum');
+    await fs.writeFile(broken,JSON.stringify({...saved,doc:{...saved.doc,version:900}}));
+    await app.evaluate(({dialog},file)=>{
+      dialog.showOpenDialog = async ()=>({filePaths:[file]});
+    },broken);
+    await page.click('#open');
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Could not open'));
+    assert.equal(await page.locator('#caption').inputValue(),'A day to remember');
+    await page.setViewportSize({width:1060,height:720});
+    await snapshot('compact');
+    assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth && document.querySelector('#tools').scrollWidth<=document.querySelector('#tools').clientWidth));
+    console.log('PASS • import, auto-build, crop, reorder, history, preview, save/open, proof and overwrite prevention');
+  } catch(error) {
+    const page = app.windows()[0];
+    if(page) console.error(await page.locator('body').innerText({timeout:2000}));
+    throw error;
+  } finally {
+    await app.close();
+  }
+})().catch(e=>{ console.error(e); process.exitCode=1; });

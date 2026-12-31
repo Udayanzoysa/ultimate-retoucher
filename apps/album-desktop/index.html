@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<title>UR-Album</title>
+<link rel="stylesheet" href="../../packages/studio-theme/tokens.css">
+<link rel="stylesheet" href="../../packages/studio-theme/fonts.css">
+<link rel="stylesheet" href="studio.css">
+<script type="module" src="studio.mjs"></script>
+</head>
+<body>
+<header><img src="../../packages/studio-theme/brand/ur-album.png" alt=""><b>UR-Album</b><span class="rule"></span>
+<input id="name" maxlength="80" aria-label="Album title" placeholder="Album title">
+<small id="state"></small><div class="fill"></div>
+<button id="undo" title="Undo (Ctrl Z)">↶</button><button id="redo" title="Redo (Ctrl Y)">↷</button>
+<span class="rule"></span><button id="new">New</button><button id="open">Open</button><button id="save">Save as…</button>
+<button id="preview">Preview</button><button class="primary" id="proof">Export proof ↗</button></header>
+<main>
+<aside>
+<div class="row"><h2>Photos</h2><small id="count"></small></div>
+<button class="wide" id="import">＋ &nbsp; Import photos</button>
+<div class="row"><label><input type="checkbox" id="unused"> Unused only</label><small id="used"></small></div>
+<div id="bin"></div>
+<section><div class="row"><label for="batch">Photos per spread</label>
+<select id="batch"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></div>
+<button class="wide" id="auto">Auto-build from unused</button></section>
+</aside>
+<article>
+<div class="bar"><strong id="number"></strong><small id="measure"></small><div class="fill"></div>
+<label><input id="guides" type="checkbox" checked> Fold guide</label></div>
+<div id="stage"><div id="board"><canvas id="page" aria-label="Album spread"></canvas>
+<div id="intro"><div class="book"><i></i><i></i><i></i></div>
+<h1>Start your wedding album</h1><p>Import your photographs, then drag them onto the spread.</p>
+<button id="start">Choose photos</button></div></div></div>
+<div class="bar"><small id="status" role="status"></small><div class="fill"></div><button id="prev" aria-label="Previous spread">‹</button><button id="next" aria-label="Next spread">›</button></div>
+</article>
+<aside id="tools"><h2>Design</h2>
+<label>Spread size · inches<select id="size" class="wide"></select></label>
+<section><h3>Layout</h3><div id="layouts"></div>
+<label>Outer margin<input id="margin" type="range" min="0" max="120"></label>
+<label>Frame gap<input id="gap" type="range" min="0" max="50"></label>
+<div class="row">Paper<div id="paper"></div></div>
+<label>Caption<input id="caption" class="wide" maxlength="80" placeholder="Add a line of text"></label></section>
+<section><h3>Photo</h3>
+<label>Crop zoom<input id="zoom" type="range" min="1" max="3" step=".01"></label>
+<div class="row"><button id="earlier" title="Move photo earlier">←</button><button id="later" title="Move photo later">→</button><button id="reset">Reset</button><button id="remove">Remove</button></div></section>
+</aside>
+</main>
+<footer><div class="row"><b>Spreads</b><small id="total"></small>
+<button id="add">＋ Add</button><button id="copy">Duplicate</button>
+<button id="left" title="Move spread left">←</button><button id="right" title="Move spread right">→</button>
+<button id="delete">Delete</button></div><div id="strip"></div></footer>
+<dialog id="viewer"><div class="row"><strong id="title"></strong><button id="close">Close ×</button></div>
+<canvas id="large"></canvas><div class="row"><button id="back">‹ Previous</button><button id="forward">Next ›</button></div></dialog>
+</body></html>
