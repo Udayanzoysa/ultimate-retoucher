@@ -24,38 +24,6 @@ export type LivePreset = {
   alt: string;
 };
 
-export type CreditPackage = {
-  id: string;
-  name: string;
-  badge: string;
-  price: string;
-  unitNote: string;
-  features: readonly string[];
-  ctaLabel: string;
-  ctaHref: string;
-  theme: "cyan" | "indigo" | "emerald";
-  featured?: boolean;
-};
-
-export const CUSTOM_CREDIT_PRESETS = [50, 150, 850, 1000] as const;
-
-export function calculateCustomPack(credits: number): {
-  credits: number;
-  tierLabel: "Custom Pro" | "Custom Lite";
-  rateLkr: number;
-  totalLkr: number;
-} {
-  const safeCredits = Number.isFinite(credits) && credits > 0 ? Math.round(credits) : 1000;
-  const isPro = safeCredits >= 850;
-  const rateLkr = isPro ? 26 : 35;
-  return {
-    credits: safeCredits,
-    tierLabel: isPro ? "Custom Pro" : "Custom Lite",
-    rateLkr,
-    totalLkr: safeCredits * rateLkr,
-  };
-}
-
 export const heroContent = {
   headline: "Try AI Retouching Instantly — 20 Images For Free",
   lead: "Created by photographers for photographers to deliver natural results and an effortless workflow.",
@@ -164,43 +132,6 @@ export const liveToolPresets: LivePreset[] = [
   },
 ];
 
-export const creditPackages: CreditPackage[] = [
-  {
-    id: "starter",
-    name: "Starter",
-    badge: "300 Credits",
-    price: "LKR 9,600",
-    unitNote: "LKR 32 / credit · Never expires",
-    features: ["300 permanent credits", "All 4 portrait tools"],
-    ctaLabel: "Buy Starter",
-    ctaHref: "/credits",
-    theme: "cyan",
-  },
-  {
-    id: "pro",
-    name: "Pro",
-    badge: "Best Value · 500 Credits",
-    price: "LKR 15,000",
-    unitNote: "LKR 30 / credit · Never expires",
-    features: ["500 permanent credits", "Priority batch & 16-bit TIFF"],
-    ctaLabel: "Buy Pro",
-    ctaHref: "/credits",
-    theme: "indigo",
-    featured: true,
-  },
-  {
-    id: "business",
-    name: "Business",
-    badge: "800 Credits",
-    price: "LKR 22,400",
-    unitNote: "LKR 28 / credit · Never expires",
-    features: ["800 permanent credits", "Multi-editor studio ready"],
-    ctaLabel: "Buy Business",
-    ctaHref: "/credits",
-    theme: "emerald",
-  },
-];
-
 export const partnerLabs = [
   {
     id: "colombo-frame",
@@ -256,9 +187,9 @@ export const faqEntries = [
   {
     id: "faq-1",
     number: "1",
-    question: "How do permanent credits and monthly credits work together?",
+    question: "How do credits work?",
     answer:
-      "Your expiring monthly subscription credits (100/month) are always used first. Once those are used, jobs draw from your permanent purchased credit balance.",
+      "Credits you buy stay in your balance until you use them. You see the price before an edit starts, and if an edit fails, its credits go back to your balance.",
   },
   {
     id: "faq-2",
@@ -277,8 +208,8 @@ export const faqEntries = [
   {
     id: "faq-4",
     number: "4",
-    question: "Can I pause my subscription without losing purchased credits?",
+    question: "Is there a monthly subscription?",
     answer:
-      "Yes — purchased credit packs never expire and stay in your permanent balance across subscription pauses. You only need an active subscription to run new retouch jobs.",
+      "No. You buy a plan once, with its credits. With a plan you can also buy extra credits when you need more.",
   },
 ] as const;

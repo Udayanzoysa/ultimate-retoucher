@@ -73,7 +73,7 @@ export const ultimateRetoucherWorkflowRows = [
     title: "Full-Resolution PNG",
     description:
       "Export clean, uncompressed PNG files ready for Lightroom, Capture One, or final client delivery.",
-    pills: ["Lossless PNG", "No charge"],
+    pills: ["Lossless PNG"],
   },
 ] as const;
 
@@ -164,9 +164,9 @@ export const helpGuides = [
   {
     id: "wallet",
     kicker: "Accounts",
-    title: "Two-balance wallet",
+    title: "Credits & prices",
     description:
-      "Permanent credit packs never expire, while monthly studio credits renew automatically each billing cycle.",
+      "Credits you buy stay in your balance until you use them. See the plans and their prices.",
     href: "/#pricing",
   },
   {

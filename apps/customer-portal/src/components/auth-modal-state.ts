@@ -45,6 +45,11 @@ export function clearAuthQuery(pathname: string, search: string, hash = ""): str
   return `${pathname}${query ? `?${query}` : ""}${hash}`;
 }
 
+/** Whether the open modal closes when the page changes: always, unless the new address itself asks for it. */
+export function closesOnNavigation(search: string, origin: string): boolean {
+  return parseAuthQuery(search, origin) === null;
+}
+
 export function passwordStrengthScore(value: string): number {
   return (
     Number(value.length >= 8) +
