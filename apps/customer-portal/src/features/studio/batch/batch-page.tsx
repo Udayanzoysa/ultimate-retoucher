@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { creditSummaryKey } from "../api";
+import { isAwaited } from "../controls/awaited";
 import { waitingPress } from "../controls/waiting-press";
 import { displayError } from "../display-error";
 import { capabilitiesKey, engineInfo, getCapabilities } from "../engine/capabilities";
@@ -106,7 +107,8 @@ export function BatchPage({ batchId }: { batchId: string }) {
     void client.invalidateQueries({ queryKey: batchKeys.lists });
   };
   const change = useMutation({ mutationFn: (action: BatchAction) => changeBatch(batchId, action), onSuccess: settled });
-  const pricing = useMutation({ mutationFn: (current: BatchSummary) => createQuote(current.selection, current.counts.failed) });
+  const priceKey = ["price", useId()];
+  const pricing = useMutation({ mutationKey: priceKey, mutationFn: (current: BatchSummary) => createQuote(current.selection, current.counts.failed) });
   // Pending from the confirm until the last step, so nothing else can be pressed and the dialog stays.
   const retry = useMutation({
     mutationFn: (quoteId: string) => runRetry({
@@ -176,7 +178,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
   }
 
   function askRetry(current: BatchSummary) {
-    if (busy) return;
+    if (busy || isAwaited(client, priceKey)) return;
     setProblem("");
     setNotice("");
     pricing.mutate(current, {

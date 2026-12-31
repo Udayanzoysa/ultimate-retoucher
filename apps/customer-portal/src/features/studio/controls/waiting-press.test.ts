@@ -28,18 +28,15 @@ test("a press that counts takes the focus before it does its work, and scrolls n
 
 test("a press that does not count leaves the focus where it is", () => {
   const log: string[] = [];
-  waitingPress(false, () => { log.push("press"); }).onClick(click(2, log));
   waitingPress(true, () => { log.push("press"); }).onClick(click(1, log));
   assert.deepEqual(log, []);
 });
 
-test("a key press counts as a press, the second click of a double click does not", () => {
+test("a key press counts, and a click counts however soon it comes after the last one", () => {
   let pressed = 0;
   const button = waitingPress(false, () => { pressed += 1; });
-  button.onClick(click(0));
-  assert.equal(pressed, 1);
-  button.onClick(click(2));
-  assert.equal(pressed, 1);
+  for (const detail of [0, 1, 2, 3]) button.onClick(click(detail));
+  assert.equal(pressed, 4);
 });
 
 test("while it waits it is marked disabled and a press does nothing", () => {
