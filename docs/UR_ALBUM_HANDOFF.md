@@ -1,8 +1,8 @@
 # UR-Album · AI agent handoff
 
-**Repository** [Udayanzoysa/founder-studio](https://github.com/Udayanzoysa/founder-studio)
+**Repository** [Udayanzoysa/ultimate-retoucher](https://github.com/Udayanzoysa/ultimate-retoucher)
 
-**Branch** [feature/ur-album-desktop](https://github.com/Udayanzoysa/founder-studio/tree/feature/ur-album-desktop)
+**Branch** [feature/ur-album-desktop](https://github.com/Udayanzoysa/ultimate-retoucher/tree/feature/ur-album-desktop)
 
 **Starting point** origin/main at d50b79e85f33334be70ff1d586fe480900c7a195
 
@@ -11,7 +11,7 @@
 ## Copy this prompt into the next agent
 
 ~~~text
-Continue UR-Album in the GitHub repository Udayanzoysa/founder-studio on branch feature/ur-album-desktop. Use its existing checkout if available. Otherwise clone that branch into a clean directory. Verify git status and the current branch first. Preserve unrelated work.
+Continue UR-Album in the GitHub repository Udayanzoysa/ultimate-retoucher on branch feature/ur-album-desktop. Use its existing checkout if available. Otherwise clone that branch into a clean directory. Verify git status and the current branch first. Preserve unrelated work.
 
 Read docs/UR_ALBUM_HANDOFF.md, docs/UR_ALBUM_ROADMAP.md and apps/album-desktop/README.md. Run the existing tests and open the Windows app. Then implement the first Phase 1 task below end to end, including automated tests and an updated handoff. Keep the current desktop design, local editing and version 1 project compatibility.
 
@@ -22,12 +22,12 @@ Stay within the Album app and its documentation. Leave Retoucher, customer and a
 
 ## Open the right checkout
 
-On the original Windows workstation the additional worktree is the sibling of the original frontend directory. Use the folder named **ur-album-worktree**. The original frontend checkout contains independent local changes. A Git worktree shares Git history and has its own files and branch.
+On the original Windows workstation the additional worktree is the sibling of the original frontend directory. Use the folder named **ur-album-worktree**. The original frontend checkout contains independent local changes. If Git reports a different Windows owner, use a fresh clone in a directory owned by the current user. A Git worktree shares Git history and has its own files and branch.
 
 On another workstation, start in an empty parent directory and run
 
 ~~~powershell
-git clone --single-branch --branch feature/ur-album-desktop https://github.com/Udayanzoysa/founder-studio.git ur-album-worktree
+git clone --single-branch --branch feature/ur-album-desktop https://github.com/Udayanzoysa/ultimate-retoucher.git ur-album-worktree
 Set-Location ur-album-worktree
 ~~~
 
