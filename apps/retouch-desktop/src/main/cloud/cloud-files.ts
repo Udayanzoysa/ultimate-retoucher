@@ -17,16 +17,19 @@ async function extensionOf(path: string): Promise<string | null> {
   }
 }
 
-/** The files a cloud export keeps in its photo's cache folder while it runs: the JPEG made to be sent, and the picture that came back. */
+/** The files a cloud export keeps in its photo's cache folder while it runs: the one made to be sent, and the picture that came back. */
 export class CloudFiles {
   readonly #folder: string;
   readonly #result: string;
-  /** The JPEG that is sent for a photo whose own file is not. */
+  /** The JPEG that is sent: a copy of the photo's own file (`copyWithoutMetadata`), or else made by our engine. */
   readonly sent: string;
+  /** The copy of a PNG that is sent. */
+  readonly sentPng: string;
 
   constructor(folder: string, exportId: string) {
     this.#folder = folder;
     this.sent = join(folder, `cloud-${exportId}-sent.jpg`);
+    this.sentPng = join(folder, `cloud-${exportId}-sent.png`);
     this.#result = join(folder, `cloud-${exportId}-result`);
   }
 
@@ -63,11 +66,11 @@ export class CloudFiles {
   }
 
   async removeSent(): Promise<void> {
-    await fs.rm(this.sent, { force: true });
+    for (const path of [this.sent, this.sentPng]) await fs.rm(path, { force: true });
   }
 
   async remove(): Promise<void> {
-    for (const path of [this.sent, this.#result, `${this.#result}.part`, ...KINDS.map(([, extension]) => this.#result + extension)]) {
+    for (const path of [this.sent, this.sentPng, this.#result, `${this.#result}.part`, ...KINDS.map(([, extension]) => this.#result + extension)]) {
       await fs.rm(path, { force: true });
     }
   }

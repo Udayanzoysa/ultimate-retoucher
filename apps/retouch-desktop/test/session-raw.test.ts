@@ -7,8 +7,9 @@ import { build } from "esbuild";
 import type { AccountState, AppState, MenuState, PhotoView, Result } from "../src/shared/contract.ts";
 import { defaultCloudTools } from "../src/shared/cloud-tools.ts";
 import { DEFAULT_RECIPE, NOTHING_REPORTED, type RawRecipe } from "../src/shared/raw.ts";
-import { DEFAULT_RETOUCH, type RetouchSettings } from "../src/shared/retouch.ts";
+import { DEFAULT_RETOUCH, type RetouchSettings, type ToolId } from "../src/shared/retouch.ts";
 import { DEFAULT_SKIN_MASK } from "../src/shared/skin-mask.ts";
+import { withTick, type ToolValues } from "../src/renderer/cloud-state.ts";
 import { until } from "./until.ts";
 
 // The session view with its Retouch panel, the Camera RAW row and the Export box, run by the real React with the props they
@@ -266,6 +267,109 @@ test("Undo of a photo that is in Camera RAW shows that photo and keeps the step"
   w.show([HEALED, second(APPLIED)]);
   w.press("z");
   assert.deepEqual(w.calls, ["p1: Heal off"]);
+});
+
+test("after a crop is applied in Camera RAW, Undo and Redo bring no hand spot back; every other step stays, also when the crop was not applied", async () => {
+  const placed: PhotoView = { ...HEALED, retouch: { ...HEALED.retouch, heal: { ...HEALED.retouch.heal, hand: [[0.5, 0.5, 0.01]] } } };
+  const jpeg = (photo: PhotoView) => ({ ...second(photo), format: "jpeg", raw: null, rawWorkspace: undefined }) as PhotoView;
+  const cropped = (photo: PhotoView): PhotoView => ({ ...photo, raw: { ...photo.raw!, recipe: { ...DEFAULT_RECIPE, geometry: { top: 30 } } } });
+  const w = setup("ok", { photos: [APPLIED, jpeg(placed)] });
+  const spots = () => w.panel().settings.heal.hand.length;
+  /** A change of the open photo in the panel: one Undo step. */
+  const change = async (to: PhotoView, then: PhotoView[]) => {
+    w.act(() => w.panel().onChange(to.retouch, null));
+    await answered();
+    w.show(then);
+  };
+  /** Presses Ctrl + Z or Y and says how many spots the open photo has then; the main process answers with these photos. */
+  const press = async (key: "z" | "y", then: PhotoView[]) => {
+    w.press(key);
+    const now = spots();
+    await answered();
+    w.show(then);
+    return now;
+  };
+  w.openPhoto("p2");
+  await change(HEALED, [APPLIED, jpeg(HEALED)]);
+  w.openPhoto("p1");
+  await change(HEALED, [HEALED, jpeg(HEALED)]); // no spot yet: right with any crop
+  await change(placed, [placed, jpeg(HEALED)]);
+  await change(HEALED, [HEALED, jpeg(HEALED)]);
+
+  w.show([inRaw(HEALED), jpeg(HEALED)]);
+  w.show([inRaw(cropped(HEALED), true), jpeg(HEALED)]); // the crop is chosen
+  w.show([HEALED, jpeg(HEALED)]); // and left with Return without applying
+  assert.equal(await press("z", [placed, jpeg(HEALED)]), 1, "nothing was cropped: Undo brings the spot back");
+  assert.equal(await press("y", [HEALED, jpeg(HEALED)]), 0);
+
+  w.show([inRaw(HEALED), jpeg(HEALED)]);
+  w.show([inRaw(cropped(HEALED), true), jpeg(HEALED)]);
+  w.show([cropped(HEALED), jpeg(HEALED)]); // applied
+  w.calls.length = 0;
+  assert.equal(await press("z", [cropped(APPLIED), jpeg(HEALED)]), 0);
+  assert.equal(await press("z", [cropped(APPLIED), jpeg(placed)]), 1, "the other photo was not cropped");
+  assert.deepEqual([w.openId(), w.calls.splice(0)], ["p2", ["p1: Heal off", "p2: Heal on"]]);
+  assert.equal(await press("y", [cropped(APPLIED), jpeg(HEALED)]), 0);
+  assert.equal(await press("y", [cropped(HEALED), jpeg(HEALED)]), 0);
+  w.press("y");
+  assert.deepEqual([w.openId(), spots(), w.calls.splice(0)], ["p1", 0, ["p2: Heal on", "p1: Heal on"]]);
+
+  await change(placed, [cropped(placed), jpeg(HEALED)]); // a spot on the cropped picture; removed, undone, and the crop taken back
+  await change(HEALED, [cropped(HEALED), jpeg(HEALED)]);
+  assert.equal(await press("z", [cropped(placed), jpeg(HEALED)]), 1);
+  assert.equal(await press("z", [cropped(HEALED), jpeg(HEALED)]), 0);
+  w.show([inRaw(HEALED, true), jpeg(HEALED)]);
+  w.show([HEALED, jpeg(HEALED)]);
+  w.calls.length = 0;
+  w.press("y");
+  assert.deepEqual([w.openId(), spots(), w.calls], ["p1", 0, []], "its spots are left out of Redo too");
+  assert.equal(await press("z", [APPLIED, jpeg(HEALED)]), 0);
+  assert.deepEqual(w.calls, ["p1: Heal off"]);
+});
+
+test("after a crop, one press of Undo or Redo is still one change, also of the steps made beside a spot, a mark or a painted mask", async () => {
+  const set = (tool: ToolId, part: object) => (now: ToolValues): ToolValues => ({ ...now, retouch: { ...now.retouch, [tool]: { ...now.retouch[tool], ...part } } });
+  const work: [(now: ToolValues) => ToolValues, "places"?][] = [
+    [set("heal", { on: true })],
+    [set("heal", { hand: [[0.5, 0.5, 0.01]] }), "places"],
+    [set("dodgeBurn", { on: true, amount: 40 })],
+    [(now) => withTick(now, "mattifier", true)], // only Retouch4me Cloud has it
+    [set("fabric", { on: true })],
+    [set("fabric", { marks: [[0.4, 0.6, 0.02]] }), "places"],
+    [set("volume", { on: true })],
+    [set("volume", { mask: "0123456789abcdef" }), "places"],
+    [set("eyeBrilliance", { on: true, amount: 70 })],
+    [set("heal", { hand: [] }), "places"], // ✕ and ↺ All, as the app asks before a crop
+    [set("fabric", { marks: [] }), "places"],
+    [set("volume", { mask: null }), "places"],
+  ];
+  const start: ToolValues = { retouch: DEFAULT_RETOUCH, cloud: defaultCloudTools() };
+  const photo = ({ retouch, cloud }: ToolValues, recipe: RawRecipe = DEFAULT_RECIPE): PhotoView => ({ ...APPLIED, retouch, cloudTools: cloud, raw: { ...APPLIED.raw!, recipe } });
+  const w = setup("ok", { photos: [APPLIED] });
+  let now = start;
+  for (const [change] of work) {
+    now = change(now);
+    w.act(() => w.panel().onCloudChange(now, null));
+    await answered();
+    w.show([photo(now)]);
+  }
+  const crop: RawRecipe = { ...DEFAULT_RECIPE, geometry: { top: 30 } };
+  w.show([inRaw(photo(now))]);
+  w.show([inRaw(photo(now, crop), true)]);
+  w.show([photo(now, crop)]);
+
+  // What the photo had after each change, as if nothing had been placed on it: a tool that was ticked stays ticked.
+  const had = work.filter(([, places]) => !places).reduce((all, [change]) => [...all, change(all.at(-1)!)], [start]);
+  const press = async (key: "z" | "y") => {
+    w.press(key);
+    const shown: ToolValues = { retouch: w.panel().settings, cloud: w.panel().cloud };
+    await answered();
+    w.show([photo(shown, crop)]);
+    return shown;
+  };
+  assert.deepEqual(now, had.at(-1));
+  for (const before of [...had.slice(0, -1).reverse(), start]) assert.deepEqual(await press("z"), before);
+  for (const after of [...had.slice(1), had.at(-1)]) assert.deepEqual(await press("y"), after);
 });
 
 test("Undo does nothing while Camera RAW is being opened", async () => {

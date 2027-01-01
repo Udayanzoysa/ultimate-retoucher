@@ -2,6 +2,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build as bundle, transform } from "esbuild";
 import { build as buildRenderer } from "vite";
+import { thirdPartyNotices } from "./third-party-notices.mjs";
 import { readUrxmKeyFile } from "./urxm-key-file.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -13,6 +14,7 @@ const shared = {
   target: "node22",
   external: ["electron"],
   logLevel: "info",
+  metafile: true, // what is inside each bundle, for the third-party notices
 };
 
 // The .urxm key goes into the main bundle only: never print it or write it anywhere else.
@@ -47,8 +49,9 @@ const define = {
 };
 
 await rm(new URL("../dist", import.meta.url), { recursive: true, force: true });
-await bundle({ ...shared, entryPoints: ["src/main/main.ts"], outfile: "dist/main.cjs", define });
+const main = await bundle({ ...shared, entryPoints: ["src/main/main.ts"], outfile: "dist/main.cjs", define });
 // Sandboxed preload scripts must be a single CommonJS file.
-await bundle({ ...shared, entryPoints: ["src/preload/preload.ts"], outfile: "dist/preload.cjs" });
-await buildRenderer({ configFile: fileURLToPath(new URL("../vite.config.ts", import.meta.url)) });
+const preload = await bundle({ ...shared, entryPoints: ["src/preload/preload.ts"], outfile: "dist/preload.cjs" });
+const { output } = await buildRenderer({ configFile: fileURLToPath(new URL("../vite.config.ts", import.meta.url)) });
+await writeFile(new URL("../dist/THIRD-PARTY-NOTICES.txt", import.meta.url), thirdPartyNotices(root, [main, preload], output));
 await writeFile(new URL("../dist/build-settings.json", import.meta.url), `${JSON.stringify(settings, null, 2)}\n`);

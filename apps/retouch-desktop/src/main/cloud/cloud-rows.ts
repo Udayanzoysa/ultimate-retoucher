@@ -9,11 +9,14 @@ import { NEEDS_SIGN_IN } from "../licence/words.ts";
 import { isNoAnswer, OTHER_ACCOUNT, saysNotFound, sleep, type CloudClient } from "./cloud-client.ts";
 import { accountOf, isForAll, isPriceChanged, isTrouble, mayHaveJob, runCloudRow, saidOf, SUPPORT_CHECKS, TRY_AGAIN, type Remote } from "./cloud-export.ts";
 import { CloudFiles } from "./cloud-files.ts";
+import { copyWithoutMetadata } from "./without-metadata.ts";
 
 const NO_CONNECTION = "No connection to the server. Retouch4me Cloud photos wait and go on by themselves.";
 const CANCEL_WAITS = "No connection to the server. Your cancel is sent when it is back.";
 const CONNECTION_LOST = "The connection was lost while this photo was sent. Try again.";
 const CANCELLED = "Cancelled.";
+/** As our engine says it when the disk is full for the JPEG it makes to be sent. */
+const DISK_FULL = "The disk is full. Free some space, then try again.";
 export const CHARGED = "This photo was already being processed, so it is charged. Press Retry to get the result.";
 /**
  * During the hold the server is asked whether it is there after these waits, in ms, and then each time after the last. A
@@ -25,7 +28,10 @@ const LONGEST_QUOTE = 1_800_000;
 /** How many cloud exports run at once: while nothing is said, and at most. */
 const CLOUD_ROWS = 4;
 const MOST_CLOUD_ROWS = 8;
-/** What a photo that is not a JPEG or PNG is sent as: at full size, without what its file says about the photographer and the place. */
+/**
+ * What a photo that is not a JPEG or PNG is sent as: at full size, without what its file says about the photographer and the
+ * place. So is a JPEG or PNG of which no copy can be made (`copyToSend`).
+ */
 const TO_SEND: TemplateBody = {
   v: 1, fileType: "jpeg", quality: 95, bits: 8, compression: "none", layers: "flat", colourSpace: "srgb", size: { mode: "full" }, ppi: 300,
   sharpen: "none", metadata: "none", removeLocation: true, suffix: "", addNumber: false, folder: { mode: "beside" }, after: "nothing",
@@ -225,12 +231,16 @@ export class CloudRows {
         running.row = { ...running.row, remote };
       },
       source: async (made) => {
-        if (photo.format === "jpeg" || photo.format === "png") return { path: await queue.source(job), name: photo.name };
+        if (photo.format === "jpeg" || photo.format === "png") {
+          made = false; // the customer may have saved the photo anew since: what is sent is made of it as it is now
+          const copy = photo.format === "png" ? files.sentPng : files.sent;
+          if (await this.copyToSend(job, files, photo.format, copy)) return { path: copy, name: photo.name };
+        }
         const name = `${basename(photo.name, extname(photo.name))}.jpg`;
         if (!made || !(await queue.onDisk(files.sent))) await engined((mine) => this.makeToSend(mine, files));
         return { path: files.sent, name };
       },
-      sent: () => files.removeSent().catch((error: unknown) => queue.log("Could not delete the JPEG a cloud export sent:", error)),
+      sent: () => this.removeSent(files),
       result: () => files.result(),
       keep: (fetch) => files.keep(fetch),
       forget: () => files.removeResult().catch((error: unknown) => queue.log("Could not delete the result of a cloud export:", error)),
@@ -238,6 +248,22 @@ export class CloudRows {
     });
     await this.remove(files);
     return placed!;
+  }
+
+  /**
+   * Makes the copy of a JPEG or PNG that is sent: the same picture, without what the file says about the camera, the
+   * photographer and the place. False: the file has something that is not understood. It is never sent as it is, so our
+   * engine makes a JPEG of it then, as of every other format.
+   */
+  private async copyToSend(job: EarlyJob, files: CloudFiles, format: "jpeg" | "png", copy: string): Promise<boolean> {
+    const source = await this.queue.source(job);
+    try {
+      await files.makeFolder();
+      return await copyWithoutMetadata(format, source, copy, job.signal);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOSPC") throw new RetouchError("cache_full", DISK_FULL);
+      throw error;
+    }
   }
 
   private async makeToSend(job: Job, files: CloudFiles): Promise<void> {
@@ -284,7 +310,9 @@ export class CloudRows {
     }
     if (isForAll(error)) this.refuseBatch(row.batchId, error);
     else if (isPriceChanged(error)) this.cloud?.onRefused?.();
+    await this.removeSent(this.filesOf(row.id, row.photoId)); // a Retry makes it again
     await queue.fail(job, lost ? new RetouchError("cloud_no_answer", CONNECTION_LOST) : saidOf(error));
+    if (running.cancelled) this.drop(running.row, row.photoId); // cancelled while its file was deleted
   }
 
   /** The refusal holds for the whole batch: the items that sent nothing yet fail with it, unsent. */
@@ -606,6 +634,10 @@ export class CloudRows {
   /** Deletes the files an item keeps in its photo's cache folder. */
   removeFiles(exportId: string, photoId: string): Promise<void> {
     return this.remove(this.filesOf(exportId, photoId));
+  }
+
+  private async removeSent(files: CloudFiles): Promise<void> {
+    await files.removeSent().catch((error: unknown) => this.queue.log("Could not delete the file a cloud export sent:", error));
   }
 
   private async remove(files: CloudFiles): Promise<void> {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 
 const require = createRequire(import.meta.url);
@@ -11,7 +11,7 @@ const SIGNING = ["UR_UNSIGNED", "UR_WIN_CERT_SHA1", "UR_WIN_TIMESTAMP", "APPLE_A
 
 type Config = {
   appId: string; productName: string; extraMetadata?: { name: string; productName: string }; fileAssociations?: { ext: string }[];
-  artifactName: string; afterPack?: string; win: { signtoolOptions?: object; signExts?: string[] };
+  files: string[]; extraResources: { from: string; to: string }[]; artifactName: string; afterPack?: string; win: { signtoolOptions?: object; signExts?: string[] };
 };
 
 /** The licence notices the frozen engine holds: the face models' own, rawpy's and LibRaw's, and LightCraft's with the Camera RAW sources. */
@@ -28,8 +28,9 @@ const SETTINGS: BuildSettings = { serverOrigin: "https://a.test", websiteOrigin:
  * The installer settings as electron-builder reads them, with these variables set (and the other signing ones unset).
  * The fake engine folder holds the `notices` given (all of them by default).
  * `settings` is written to a temp file named by UR_BUILD_SETTINGS; `null` points at a file that is missing.
+ * `thirdParty`: whether the third-party notices are beside it, as scripts/build.mjs writes them.
  */
-function load(env: Record<string, string>, notices = NOTICES, settings: BuildSettings | null = SETTINGS): Config {
+function load(env: Record<string, string>, notices = NOTICES, settings: BuildSettings | null = SETTINGS, thirdParty = true): Config {
   const engineDir = mkdtempSync(join(tmpdir(), "ur-builder-"));
   for (const name of ["ur-engine.exe", "ur-engine"]) writeFileSync(join(engineDir, name), "");
   for (const notice of notices) {
@@ -38,6 +39,7 @@ function load(env: Record<string, string>, notices = NOTICES, settings: BuildSet
   }
   const settingsFile = join(engineDir, "build-settings.json");
   if (settings) writeFileSync(settingsFile, JSON.stringify(settings));
+  if (thirdParty) writeFileSync(join(engineDir, "THIRD-PARTY-NOTICES.txt"), "");
   const saved = Object.fromEntries(["UR_ENGINE_DIR", "UR_BUILD_SETTINGS", ...SIGNING].map((name) => [name, process.env[name]]));
   for (const name of SIGNING) delete process.env[name];
   Object.assign(process.env, { UR_ENGINE_DIR: engineDir, UR_BUILD_SETTINGS: settingsFile, ...env });
@@ -87,6 +89,15 @@ test("the build stops when the engine lacks rawpy's, LibRaw's or LightCraft's li
     const message = new RegExp(`has no notice ${missing.replaceAll("/", "\\/").replaceAll(".", "\\.")}:`);
     assert.throws(() => load({ UR_UNSIGNED: "1" }, NOTICES.filter((notice) => notice !== missing)), message);
   }
+});
+
+test("the third-party notices lie beside the engine in the app's resources, and the build stops without them", (t) => {
+  t.mock.method(console, "warn", () => undefined);
+  const config = load({ UR_UNSIGNED: "1" });
+  assert.deepEqual(config.extraResources.map(({ to }) => to), ["engine", "THIRD-PARTY-NOTICES.txt"]);
+  assert.equal(basename(config.extraResources[1]!.from), "THIRD-PARTY-NOTICES.txt");
+  assert.ok(config.files.includes("!dist/THIRD-PARTY-NOTICES.txt")); // not a second time inside app.asar, where nobody can read it
+  assert.throws(() => load({ UR_UNSIGNED: "1" }, NOTICES, SETTINGS, false), /node scripts\/build\.mjs.*THIRD-PARTY-NOTICES\.txt is missing/);
 });
 
 const signedEnv = { UR_WIN_CERT_SHA1: "ab" };

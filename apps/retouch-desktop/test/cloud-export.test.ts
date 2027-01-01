@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
@@ -19,6 +20,7 @@ import { parseRetouch } from "../src/shared/retouch.ts";
 import { OPEN_GATE, clock, jpeg, parts, queueWorld, statuses, until, type QueueWorld } from "./export-world.ts";
 import { FakeCloud, type CloudRoute } from "./fake-cloud-server.mjs";
 import { FakeLicenceServer, fakeBox } from "./licence-fixtures.ts";
+import { cameraExif, cameraJpeg, chunk, exifSegment, onlyTurned, plainJpeg, png, PRIVATE, START } from "./photo-files.ts";
 
 const HEAL = parseRetouch({ v: 2, heal: { on: true, amount: 100, sensitivity: 50, evenTone: 0, hand: [] } });
 const HOLD = "No connection to the server. Retouch4me Cloud photos wait and go on by themselves.";
@@ -94,6 +96,7 @@ function cloudWorld(run: (w: CloudWorld) => Promise<void>, o: { workers?: number
           ...w, cloud, time, clock: timers, notices, shown: () => shown, show: (title) => { shown = title; }, asked, spent,
           healed: (name, orders) => {
             const id = w.photo(name, orders);
+            if (name.endsWith(".jpg")) writeFileSync(w.library.photo(id)!.path, plainJpeg(name));
             w.library.setRetouch(id, HEAL);
             return id;
           },
@@ -222,6 +225,217 @@ test("no local credit is spent for a cloud row", cloudWorld(async (w) => {
   await w.exporter.idle();
   assert.deepEqual(statuses(w.rows(batchId)), ["done"]);
   assert.deepEqual([w.spent, w.asked], [[], []]);
+}));
+
+/** A photo with Heal on whose file has these bytes. */
+function healedFile(w: CloudWorld, name: string, bytes: Buffer): string {
+  const id = w.healed(name);
+  writeFileSync(w.library.photo(id)!.path, bytes);
+  if (name.endsWith(".png")) w.library.updatePhoto(id, { format: "png" });
+  return id;
+}
+/** What the server was sent, without the results. */
+const sentTo = (w: CloudWorld) => [...w.cloud.images.values()].filter((image) => image.type !== undefined);
+
+test("a JPEG is sent without the camera's data and the place, and its picture is the same bytes", cloudWorld(async (w) => {
+  const file = cameraJpeg(6, "picture of A");
+  const id = healedFile(w, "A.JPG", file);
+  const batchId = w.send([id]);
+  await w.exporter.idle();
+  assert.deepEqual(statuses(w.rows(batchId)), ["done"]);
+  const [sent, ...others] = sentTo(w);
+  assert.deepEqual([others.length, sent!.name, sent!.type], [0, "A.JPG", "image/jpeg"]);
+  for (const text of PRIVATE) assert.equal(sent!.bytes.includes(text), false, text);
+  assert.deepEqual(sent!.bytes, Buffer.concat([START, exifSegment(onlyTurned(6)), plainJpeg("picture of A").subarray(2)]));
+  // Our engine makes only the final file, and the photo itself is as it was.
+  assert.equal(w.started().length, 1);
+  assert.deepEqual(readFileSync(w.library.photo(id)!.path), file);
+  assert.deepEqual(cloudFiles(w, id), []);
+}));
+
+test("a PNG is sent without them too, as a PNG", cloudWorld(async (w) => {
+  const data = chunk("IDAT", "picture of A");
+  const id = healedFile(w, "A.png", png(chunk("eXIf", cameraExif(8)), chunk("tEXt", `Author\0${PRIVATE[2]}`), data));
+  const batchId = w.send([id]);
+  await w.exporter.idle();
+  assert.deepEqual(statuses(w.rows(batchId)), ["done"]);
+  const [sent, ...others] = sentTo(w);
+  assert.deepEqual([others.length, sent!.name, sent!.type], [0, "A.png", "image/png"]);
+  assert.deepEqual(sent!.bytes, png(chunk("eXIf", onlyTurned(8)), data));
+  assert.deepEqual([w.started().length, cloudFiles(w, id)], [1, []]);
+}));
+
+test("a JPEG or PNG that is not understood is never sent as it is: our engine makes a JPEG of it", cloudWorld(async (w) => {
+  const cut = cameraJpeg().subarray(0, cameraJpeg().indexOf("picture"));
+  const ids = [healedFile(w, "A.jpeg", cut), healedFile(w, "B.png", png(chunk("SECR", PRIVATE[3])))];
+  const batchId = w.send(ids);
+  await w.exporter.idle();
+  assert.deepEqual(statuses(w.rows(batchId)), ["done", "done"]);
+  assert.deepEqual(sentTo(w).map(({ name, type }) => [name, type]).sort(), [["A.jpg", "image/jpeg"], ["B.jpg", "image/jpeg"]]);
+  // The stand-in engine's file starts with "out:".
+  for (const { bytes } of sentTo(w)) assert.equal(bytes.subarray(0, 4).toString(), "out:");
+  const made = w.noted().filter((n) => n.event === "start" && n.template!.metadata === "none");
+  assert.deepEqual(made.map((n) => basename(n.source)).sort(), ["A.jpeg", "B.png"]);
+  assert.deepEqual(ids.map((id) => cloudFiles(w, id)), [[], []]);
+}));
+
+test("a JPEG or PNG that is saved anew while its upload is cut off is sent as it is after the restart", cloudWorld(async (w) => {
+  // The third is not understood: our engine makes a JPEG of it.
+  const files = (say: string) => [
+    cameraJpeg(3, `${say} picture of A`), png(chunk("tEXt", `Author\0${PRIVATE[2]}`), chunk("IDAT", `${say} picture of B`)), png(chunk("SECR", `${say} picture of C`)),
+  ];
+  const ids = files("old").map((bytes, i) => healedFile(w, ["A.jpg", "B.png", "C.png"][i]!, bytes));
+  w.cloud.script("upload", "silent", "silent", "silent");
+  const batchId = w.send(ids);
+  await until(() => w.cloud.count("upload") === 3);
+  const copies = w.rows(batchId).map((row, i) => [`cloud-${row.id}-sent${i === 1 ? ".png" : ".jpg"}`]);
+  assert.deepEqual(ids.map((id) => cloudFiles(w, id)), copies);
+  const next = await restarted(w);
+  assert.deepEqual(ids.map((id) => cloudFiles(w, id)), copies); // they are still there, and are not sent
+  files("new").forEach((bytes, i) => writeFileSync(w.library.photo(ids[i]!)!.path, bytes));
+  next.resume();
+  await next.idle();
+  assert.deepEqual(statuses(w.rows(batchId)), ["done", "done", "done"]);
+  const sent = Object.fromEntries(sentTo(w).map(({ name, bytes }) => [name, bytes]));
+  assert.deepEqual(sent["A.jpg"], Buffer.concat([START, exifSegment(onlyTurned(3)), plainJpeg("new picture of A").subarray(2)]));
+  assert.deepEqual(sent["B.png"], png(chunk("IDAT", "new picture of B")));
+  assert.match(sent["C.jpg"]!.toString("latin1"), /^out:.*new picture of C/s);
+  assert.deepEqual(ids.map((id) => cloudFiles(w, id)), [[], [], []]);
+}, { most: 3 }));
+
+test("a JPEG or PNG that is saved anew between two tries of its upload goes out as it is at the second", cloudWorld(async (w) => {
+  // The second is not understood: our engine makes a JPEG of it.
+  const files = (say: string) => [plainJpeg(`${say} picture of A`), png(chunk("SECR", `${say} picture of B`))];
+  const ids = files("old").map((bytes, i) => healedFile(w, ["A.jpg", "B.png"][i]!, bytes));
+  w.cloud.script("upload", "drop", "drop");
+  w.time.held = true;
+  const batchId = w.send(ids);
+  await until(() => w.time.sleeps.length === 2);
+  files("new").forEach((bytes, i) => writeFileSync(w.library.photo(ids[i]!)!.path, bytes));
+  w.time.held = false;
+  await w.exporter.idle();
+  assert.deepEqual(statuses(w.rows(batchId)), ["done", "done"]);
+  const last = Object.fromEntries(sentTo(w).map(({ name, bytes }) => [name, bytes.toString("latin1")]));
+  assert.match(last["A.jpg"]!, /new picture of A/);
+  assert.match(last["B.jpg"]!, /new picture of B/);
+}, { most: 2 }));
+
+test("the JPEG of a TIFF is made once, also when its upload is tried three times", cloudWorld(async (w) => {
+  const id = healedFile(w, "A.tif", Buffer.from(JSON.stringify({ name: "A" })));
+  w.library.updatePhoto(id, { format: "tiff" });
+  w.cloud.script("upload", "drop", "drop");
+  const batchId = w.send([id]);
+  await w.exporter.idle();
+  assert.deepEqual(statuses(w.rows(batchId)), ["done"]);
+  assert.equal(w.noted().filter((n) => n.event === "start" && n.template!.metadata === "none").length, 1);
+}));
+
+test("while the connection is gone, a photo that our engine was still making for the cloud is not sent", cloudWorld(async (w) => {
+  const go = join(w.dir, "go");
+  const tiff = healedFile(w, "A.tif", Buffer.from(JSON.stringify({ name: "A", hold: go })));
+  w.library.updatePhoto(tiff, { format: "tiff" });
+  w.cloud.script("upload", "drop", "drop", "drop");
+  const first = w.send([tiff]);
+  await until(() => w.noted().some((n) => n.event === "start"));
+  w.send([w.healed("B.jpg")]);
+  await until(() => w.cloud.count("upload") >= 1);
+  w.cloud.down = true;
+  await until(() => w.notices.some(([title]) => title === HOLD));
+  const before = w.cloud.count("upload");
+  writeFileSync(go, "");
+  await until(() => statuses(w.rows(first))[0] === "waiting");
+  assert.equal(w.cloud.count("upload"), before);
+}, { most: 2, workers: 2 }));
+
+test("the server hears of a cancel that comes while the copy of a failed photo is deleted", cloudWorld(async (w) => {
+  w.cloud.finish = () => ({ status: "failed", failureMessage: "No." });
+  const { rm } = fs;
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => { open = resolve; });
+  let deletes = 0; // the first is after the upload, the second when the row has failed
+  fs.rm = async (path, options) => {
+    if (String(path).endsWith("-sent.jpg") && (deletes += 1) === 2) await gate;
+    return rm(path, options);
+  };
+  try {
+    const batchId = w.send([w.healed("A.jpg")]);
+    const cancel = () => (w.rows(batchId)[0]!.remote as { cancel?: string }).cancel;
+    await until(() => deletes === 2);
+    const cancelled = w.exporter.cancelBatch(batchId);
+    await until(() => cancel() === "pending");
+    open();
+    await cancelled;
+    await w.exporter.idle();
+    await until(() => cancel() === undefined);
+    assert.deepEqual([statuses(w.rows(batchId)), w.cloud.count("cancel")], [["stopped"], 1]);
+  } finally {
+    fs.rm = rm;
+  }
+}));
+
+test("a file that our engine has only half made when the app ends is never sent, also not after a Retry", cloudWorld(async (w) => {
+  const go = join(w.dir, "go");
+  const names = ["A.tif", "B.png"]; // the PNG is not understood
+  const ids = names.map((name) => healedFile(w, name, Buffer.from(JSON.stringify({ name }))));
+  w.library.updatePhoto(ids[0]!, { format: "tiff" });
+  w.cloud.script("upload", ...Array(2).fill(w.cloud.invalid({ file: ["The image exceeds the allowed dimensions."] })));
+  const batchId = w.send(ids);
+  await w.exporter.idle();
+  assert.deepEqual(statuses(w.rows(batchId)), ["failed", "failed"]);
+
+  names.forEach((name, i) => writeFileSync(w.library.photo(ids[i]!)!.path, JSON.stringify({ name, hold: go })));
+  await w.exporter.retryBatch(batchId);
+  const made = () => ids.map((id) => cloudFiles(w, id).map((name) => readFileSync(join(w.dir, "cache", id, name), "utf8")));
+  await until(() => JSON.stringify(made()) === JSON.stringify([["half"], ["half"]]));
+  const next = await restarted(w);
+  assert.deepEqual(made(), [["half"], ["half"]]);
+  writeFileSync(go, "");
+  next.resume();
+  await next.idle();
+  assert.deepEqual(statuses(w.rows(batchId)), ["done", "done"]);
+  const sent = Object.fromEntries(sentTo(w).map(({ name, bytes }) => [name, bytes.toString()]));
+  assert.deepEqual(sent, { "A.jpg": `out:${JSON.stringify({ name: "A.tif", hold: go })}`, "B.jpg": `out:${JSON.stringify({ name: "B.png", hold: go })}` });
+}, { most: 2, workers: 2 }));
+
+test("the copy that is sent is deleted when the photo fails or is cancelled", cloudWorld(async (w) => {
+  const tiff = w.healed("C.tif");
+  w.library.updatePhoto(tiff, { format: "tiff" });
+  const ids = [healedFile(w, "A.jpg", cameraJpeg()), healedFile(w, "B.png", png(chunk("IDAT", "picture"))), tiff];
+  w.cloud.script("upload", ...Array(3).fill(w.cloud.invalid({ file: ["The image exceeds the allowed dimensions."] })));
+  const failed = w.send(ids);
+  await w.exporter.idle();
+  assert.deepEqual(messages(w.rows(failed)), Array(3).fill("The image exceeds the allowed dimensions."));
+  assert.deepEqual(ids.map((id) => cloudFiles(w, id)), [[], [], []]);
+  // Retry makes them again.
+  await w.exporter.retryBatch(failed);
+  await w.exporter.idle();
+  assert.deepEqual([statuses(w.rows(failed)), sentTo(w).map(({ name }) => name).sort()], [Array(3).fill("done"), ["A.jpg", "B.png", "C.jpg"]]);
+
+  w.cloud.script("upload", "silent", "silent", "silent");
+  const cancelled = w.send(ids);
+  await until(() => w.cloud.count("upload") === 9);
+  assert.deepEqual(ids.map((id) => cloudFiles(w, id).length), [1, 1, 1]);
+  await w.exporter.cancelBatch(cancelled);
+  await w.exporter.idle();
+  assert.deepEqual([statuses(w.rows(cancelled)), ids.map((id) => cloudFiles(w, id))], [Array(3).fill("stopped"), [[], [], []]]);
+}));
+
+test("a full disk while the copy is made says so and sends nothing", cloudWorld(async (w) => {
+  const id = healedFile(w, "A.jpg", cameraJpeg());
+  const open = fs.open;
+  fs.open = async (...args) => {
+    const file = await open(...args);
+    if (String(args[0]).endsWith("-sent.jpg")) file.appendFile = async () => { throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" }); };
+    return file;
+  };
+  try {
+    const batchId = w.send([id]);
+    await w.exporter.idle();
+    assert.deepEqual(messages(w.rows(batchId)), ["The disk is full. Free some space, then try again."]);
+    assert.deepEqual([w.cloud.count("upload"), cloudFiles(w, id)], [0, []]);
+  } finally {
+    fs.open = open;
+  }
 }));
 
 test("a photo with no tool to run is exported without being sent or charged", cloudWorld(async (w) => {
