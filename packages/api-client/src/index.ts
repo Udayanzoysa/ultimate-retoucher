@@ -30,6 +30,31 @@ export class ApiError extends Error {
   }
 }
 
+/** Whether the server says that nobody is signed in any more. A wrong password is a 401 too, and no sign-in has ended there. */
+export function isSignInEnded(error: unknown): boolean {
+  return error instanceof ApiError
+    && (error.code === "not_authenticated" || (error.status === 401 && error.code !== "invalid_credentials"));
+}
+
+type SignInEnded = { words: string; tell: () => void };
+let signInEnded: SignInEnded | null = null;
+
+/**
+ * Calls `tell` for every answer that says the sign-in has ended, and puts `words` in place of the server's technical ones.
+ * Only the customer website asks for it; the Admin Console handles the error itself. Returns the undo.
+ */
+export function onSignInEnded(page: SignInEnded): () => void {
+  signInEnded = page;
+  return () => { if (signInEnded === page) signInEnded = null; };
+}
+
+/** Every error made from an answer of the server goes through here, so no ended sign-in is missed. */
+export function refused(error: ApiError): ApiError {
+  if (!signInEnded || !isSignInEnded(error)) return error;
+  signInEnded.tell();
+  return new ApiError(error.status, error.code, signInEnded.words);
+}
+
 function retryAfter(response: Response): number | null {
   const value = response.headers.get("retry-after")?.trim() ?? "";
   return /^\d+$/.test(value) ? Number(value) : null;
@@ -39,13 +64,13 @@ async function parseResponse<T>(response: Response): Promise<T> {
   const isJson = response.headers.get("content-type")?.includes("application/json");
   const payload = isJson ? await response.json() : undefined;
   if (!response.ok) {
-    throw new ApiError(
+    throw refused(new ApiError(
       response.status,
       payload?.code ?? "request_failed",
       payload?.message ?? "The request could not be completed. Please try again.",
       payload?.fieldErrors,
       retryAfter(response),
-    );
+    ));
   }
   if (!isJson && response.status !== 204) {
     throw new ApiError(response.status, "unexpected_response", "The API returned an unexpected response.");

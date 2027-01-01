@@ -1,5 +1,6 @@
-/** What the Studio keeps in the browser: how many photos a batch was given, and the keys of starts not yet answered. */
-const prefixes = ["studio-batch-chosen:", "studio-submit:"];
+/** What the Studio keeps in the browser: how many photos a batch was given, and the keys of starts not yet answered.
+ *  And what was chosen on the buy page (`features/buy/kept-order.ts`). */
+const prefixes = ["studio-batch-chosen:", "studio-submit:", "buy-order:"];
 
 type Entries = Pick<Storage, "length" | "key" | "removeItem">;
 

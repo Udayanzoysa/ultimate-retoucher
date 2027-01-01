@@ -59,7 +59,7 @@ export function Credits() {
       <div id="buy" className={styles.anchor}>
         <Panel title="Buy credits">
           <div className={styles.addOn}>
-            <p>Buy a licence, a plan or extra credits. Pay by card or bank slip.</p>
+            <p>Buy a licence, a plan or extra credits. The next page shows how you can pay.</p>
             <Link href="/buy" className="button button-mint">Buy credits <ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
         </Panel>

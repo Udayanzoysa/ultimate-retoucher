@@ -1,0 +1,2 @@
+/* As large as the picture that stands here otherwise (.job-card img in globals.css). */
+.replaced { display: grid; place-content: center; justify-items: center; gap: 6px; aspect-ratio: 1.7 / 1; padding: 0 9px; background: var(--color-surface-raised); color: var(--color-text-muted); font-size: 12px; text-align: center; }

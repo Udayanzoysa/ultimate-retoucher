@@ -1,4 +1,4 @@
-import { api, apiBinary, apiUpload, ApiError } from "@founders/api-client";
+import { api, apiBinary, apiUpload, ApiError, refused } from "@founders/api-client";
 import { decodeBundle, type RetouchBundle } from "./retouch/bundle.ts";
 import { engineName, type EngineId } from "./engine/capabilities.ts";
 import type { Selection } from "./selection/draft.ts";
@@ -260,12 +260,12 @@ export async function sendChunk(id: string, offset: number, chunk: Blob, signal?
   const fieldErrors = response.status === 409 && typeof payload?.received === "number"
     ? { received: payload.received }
     : payload?.fieldErrors;
-  throw new ApiError(
+  throw refused(new ApiError(
     response.status,
     payload?.code ?? "request_failed",
     payload?.message ?? "The request could not be completed. Please try again.",
     fieldErrors,
-  );
+  ));
 }
 
 export function completeUpload(id: string, signal?: AbortSignal) {

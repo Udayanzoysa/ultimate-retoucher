@@ -206,7 +206,7 @@ export const supportHelpCards = [
     number: "03",
     title: "Billing",
     description:
-      "Credit pack purchases, card payments, bank slip approvals, and released credits from failed jobs.",
+      "Credit pack purchases, payments, bank slip approvals, and released credits from failed jobs.",
     href: "/billing",
   },
 ] as const;

@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
-import { approvedWords, buyErrorWords, checkedBeforeWords, failureWords, firstFieldError, isNotFound, isOrderId, orderStatusWords, proofProblem, rejectedWords } from "./buy-words.ts";
+import { approvedWords, buyErrorWords, buyIntroWords, checkedBeforeWords, failureWords, firstFieldError, isNotFound, isOrderId, orderStatusWords, proofProblem, rejectedWords } from "./buy-words.ts";
 
 test("buyErrorWords explains price_changed", () =>
   assert.deepEqual(buyErrorWords("price_changed"), { line: "A price changed. Check the new total, then place the order again." }));
-test("buyErrorWords sends email_not_verified to verify-email", () => {
+test("buyErrorWords for email_not_verified says what comes first and that nothing is lost", () => {
   const words = buyErrorWords("email_not_verified");
   assert.equal(words.verify, true);
-  assert.equal(words.line, "Verify your email first. We’ll bring you back here.");
+  assert.equal(words.line, "Please confirm your email address first, then place your order. What you chose stays here.");
 });
 test("buyErrorWords for plan_required uses the cart words", () =>
   assert.equal(buyErrorWords("plan_required").line, "Extra credits need a plan. Add a plan pack, or buy a plan first."));
@@ -102,4 +104,42 @@ test("rejectedWords adds a full stop only when the staff note has none", () => {
   assert.equal(rejectedWords("Blurry!"), "Not approved: Blurry! Place a new order.");
   assert.equal(rejectedWords("  "), "Not approved. Place a new order.");
   assert.equal(rejectedWords(" Too dark. "), "Not approved: Too dark. Place a new order.");
+});
+
+test("the buy page names only the ways to pay that are open", () => {
+  assert.equal(buyIntroWords({ card: true }), "Choose what you need, then pay by card or bank slip.");
+  assert.equal(buyIntroWords({ card: false }), "Choose what you need, then pay by bank slip.");
+  assert.equal(buyIntroWords(undefined), "Choose what you need, then pay."); // the server has not answered yet
+});
+
+// Only the server knows whether cards are taken, and only the buy page and an order ask it.
+test("no page outside the buy pages promises payment by card", () => {
+  const src = join(import.meta.dirname, "..", "..");
+  const files = readdirSync(src, { recursive: true, encoding: "utf8" }).map((name) => name.replaceAll("\\", "/"))
+    .filter((name) => /\.tsx?$/.test(name) && !name.endsWith(".test.ts") && !name.startsWith("features/buy/"));
+  assert.ok(files.includes("app/help/page.tsx") && files.includes("features/credits/credits.tsx") && files.includes("features/marketing/subpages-data.ts"));
+  const promises = /\b(by|with|your|credit|debit|bank) cards?\b(?!-)|\bcard (or|and|payments?)\b|\b(visa|mastercard)\b/i;
+  assert.deepEqual(files.filter((name) => promises.test(readFileSync(join(src, name), "utf8"))), []);
+});
+
+// A customer without a confirmed address must read why, and must not lose what was chosen.
+test("the buy page stays when the address is not confirmed yet, and leads to the code page and back", () => {
+  const page = readFileSync(join(import.meta.dirname, "buy.tsx"), "utf8");
+  assert.deepEqual([...page.matchAll(/router\.\w+\([^\n]*/g)].map(([call]) => call.trim()), ["router.push(`/orders/${order.id}`);"]);
+  assert.match(page, /\{verify\}\{" "\}<Link className="text-link" href=\{verifyPath\("\/buy"\)\}>Enter code<\/Link>/);
+  assert.ok(page.indexOf('{verify}{" "}') > page.indexOf('"Place order"'), "under the button");
+});
+
+test("the buy page brings the kept order back, and never makes a second one of it", () => {
+  const page = readFileSync(join(import.meta.dirname, "buy.tsx"), "utf8");
+  assert.match(page, /setCart\(kept\.cart\);\s+setMethod\(kept\.method\);/);
+  assert.match(page, /key\.current = null;\s+setVerify\(words\.line\);/, "no order was made, so it is kept for the way to the code page and back");
+  assert.match(page, /keyAfterFailure\(failure\.code, sent === earlier\)/, "an order that was sent before may exist");
+});
+
+test("the buy page does not keep what may be an order already: after a reload it would be a second one", () => {
+  const page = readFileSync(join(import.meta.dirname, "buy.tsx"), "utf8");
+  assert.match(page, /if \(pending \|\| mayExist \|\| key\.current\?\.signature === cartSignature\(cart, chosen\)\) forgetOrder\(orderStorage, user\.id\);\s+else keepOrder\(/);
+  assert.equal(page.match(/keepOrder\(orderStorage/g)?.length, 1);
+  assert.match(page, /description=\{buyIntroWords\(methods\.data\)\}/, "the way to pay is the server’s to say");
 });

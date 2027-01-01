@@ -55,7 +55,10 @@ export function checkoutKey<Body>(previous: CheckoutKey<Body> | null, signature:
 
 const unknownOutcome = new Set(["network_error", "request_failed", "unexpected_response", "server_error"]);
 
-/** True = keep the key: the order may exist (network error or a server fault). False = no order was made, or the request is spent. */
-export function keyAfterFailure(code: string): boolean {
-  return unknownOutcome.has(code);
+/**
+ * True = keep the key: the order may exist (network error or a server fault). False = no order was made, or the request is spent.
+ * `sentBefore`: the same key went out in an earlier try. An ended sign-in is refused before the server looks for that order.
+ */
+export function keyAfterFailure(code: string, sentBefore = false): boolean {
+  return unknownOutcome.has(code) || (sentBefore && code === "not_authenticated");
 }

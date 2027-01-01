@@ -53,7 +53,7 @@ export function HelpFaqClient({ items }: { items: readonly HelpFaqItem[] }) {
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search uploads, credits, history…"
+                placeholder="Search files, credits, history…"
                 className={styles.searchInput}
               />
             </div>
@@ -105,7 +105,7 @@ export function HelpFaqClient({ items }: { items: readonly HelpFaqItem[] }) {
             ) : (
               <div className={styles.cardBox}>
                 <h2 className={styles.cardTitle}>No matching help topics</h2>
-                <p className={styles.cardSub}>Try searching for uploads, credits, card, bank slip, or history.</p>
+                <p className={styles.cardSub}>Try searching for files, credits, bank slip, or history.</p>
                 <div>
                   <button type="button" className={styles.btnSecondary} onClick={() => setQuery("")}>
                     Show all questions

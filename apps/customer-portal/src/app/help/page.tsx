@@ -36,7 +36,7 @@ const faqItems: HelpFaqItem[] = [
     number: "04",
     question: "How do I add credits?",
     answer:
-      "Choose Buy credits on the Credits page or your dashboard, pick your credit packs, then pay by card or bank slip. If you pay by bank slip, the credits are added once the slip is approved.",
+      "Choose Buy credits on the Credits page or your dashboard, then pick your credit packs. The page shows how you can pay. If you pay by bank slip, the credits are added once the slip is approved.",
   },
   {
     id: "history",

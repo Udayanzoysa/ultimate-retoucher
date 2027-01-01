@@ -1,17 +1,19 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpRight, ChevronLeft, ChevronRight, Images, LayoutGrid, List, Plus } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, ChevronLeft, ChevronRight, ImageOff, Images, LayoutGrid, List, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { getUnbatchedJobs, jobName, processingLabel, studioJobPath, studioQueries, type EditingJob, type JobStatus } from "../studio/api";
 import { JobStatusBadge } from "../studio/job-status";
+import { isReplaced, replacedWords } from "../studio/replaced";
 import { jobStatuses, statusLabel } from "../studio/status-words";
 import styles from "./history.module.css";
 
 const dateFormat = new Intl.DateTimeFormat("en-LK", { dateStyle: "medium", timeZone: "Asia/Colombo" });
 
 function thumbnail(job: EditingJob) {
+  if (isReplaced(job)) return <span className={styles.replaced}><ImageOff size={20} aria-hidden="true" /></span>;
   return (
     // Same-origin protected media uses the current user's session.
     // eslint-disable-next-line @next/next/no-img-element
@@ -69,6 +71,7 @@ export function History() {
                 <JobStatusBadge status={job.status} />
                 <h2>{jobName(job)}</h2>
                 <p>{processingLabel(job)} · {dateFormat.format(new Date(job.createdAt))}</p>
+                {isReplaced(job) && <p>{replacedWords}</p>}
                 <Link className={styles.jobLink} href={studioJobPath(job.id)}>Open in Studio <ArrowUpRight size={14} aria-hidden="true" /></Link>
               </div>
             </article>
@@ -81,12 +84,12 @@ export function History() {
             <tbody>
               {rows.map((job) => (
                 <tr key={job.id}>
-                  <td><div className={styles.photoCell}><span className={styles.thumbnail}>{thumbnail(job)}</span><div><strong>{jobName(job)}</strong><span>{job.original.displayName || "Uploaded photo"} · {processingLabel(job)}</span></div></div></td>
+                  <td><div className={styles.photoCell}><span className={styles.thumbnail}>{thumbnail(job)}</span><div><strong>{jobName(job)}</strong><span>{job.original.displayName || "Uploaded photo"} · {processingLabel(job)}</span>{isReplaced(job) && <small>{replacedWords}</small>}</div></div></td>
                   <td><JobStatusBadge status={job.status} /></td>
                   <td><time dateTime={job.createdAt}>{dateFormat.format(new Date(job.createdAt))}</time></td>
                   <td><div className={styles.rowActions}>
                     <Link className={styles.jobLink} href={studioJobPath(job.id)} aria-label={`Open ${jobName(job)} in Studio`}>Open <ArrowUpRight size={14} aria-hidden="true" /></Link>
-                    {job.output?.downloadUrl && <a className={styles.jobLink} href={job.output.downloadUrl} download aria-label={`Download ${jobName(job)} result`}><ArrowDownToLine size={16} aria-hidden="true" /></a>}
+                    {job.output?.downloadUrl && !isReplaced(job) && <a className={styles.jobLink} href={job.output.downloadUrl} download aria-label={`Download ${jobName(job)} result`}><ArrowDownToLine size={16} aria-hidden="true" /></a>}
                   </div></td>
                 </tr>
               ))}
