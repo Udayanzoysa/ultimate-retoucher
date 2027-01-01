@@ -10,6 +10,7 @@ const words: Record<string, string> = {
   code_expired: "That code has expired. Send a new code.",
   throttled: "Please wait a minute before you ask for another code.",
   validation_error: "Enter the 6-digit code from the email.",
+  not_authenticated: "Your sign-in ended before this was done. Sign in, then try again.", // `signInEndedWords`
 };
 
 export function verifyErrorWords(code: string): string {

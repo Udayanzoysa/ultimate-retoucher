@@ -12,7 +12,7 @@ import { useEndSessionIfSignedOut, useStaff } from "../../shared/session.tsx";
 import { DataPanel, EmptyState, Header, LoadState, Notice, PageControls, StatusBadge } from "../../shared/ui";
 import { useEndpoint } from "../../shared/useEndpoint";
 import { MinimumVersions } from "./minimum-versions.tsx";
-import { releaseActions, releaseStatusLabel, channelLabel, systemLabel, type Release, type ReleaseStatus } from "./release-words.ts";
+import { publishLabel, releaseActions, releaseName, releaseStatusLabel, channelLabel, systemLabel, type Release, type ReleaseStatus } from "./release-words.ts";
 import { UploadRelease } from "./upload-release.tsx";
 
 const badgeStatus: Record<ReleaseStatus, string> = { draft: "pending", published: "active", withdrawn: "suspended" };
@@ -54,8 +54,8 @@ export function ReleasesPage() {
               <td className="mono hash-cell">{release.sha256 || "—"}</td>
               {/* Publish and Withdraw share one key (a row never has both) so the button survives the reload and keeps focus. */}
               {canEdit && <td>{releaseActions(release.status).map((kind) => kind === "publish"
-                ? <button key="status" type="button" className="button button--primary" aria-label={`Publish ${release.version} for ${systemLabel(release.os, release.arch)}`} onClick={() => setDialog({ kind, release })}>Publish</button>
-                : <button key="status" type="button" className="button button--danger" aria-label={`Withdraw ${release.version} for ${systemLabel(release.os, release.arch)}`} onClick={() => setDialog({ kind, release })}>Withdraw</button>)}</td>}
+                ? <button key="status" type="button" className={`button ${release.status === "withdrawn" ? "button--secondary" : "button--primary"}`} aria-label={`${publishLabel(release.status)}: ${releaseName(release)}`} onClick={() => setDialog({ kind, release })}>{publishLabel(release.status)}</button>
+                : <button key="status" type="button" className="button button--danger" aria-label={`Withdraw: ${releaseName(release)}`} onClick={() => setDialog({ kind, release })}>Withdraw</button>)}</td>}
             </tr>)}</tbody>
           </table></div>
           <PageControls data={releases.data} />
@@ -71,10 +71,10 @@ export function ReleasesPage() {
 function WithdrawRelease({ release, onClose, onDone }: { release: Release; onClose: () => void; onDone: (words: string) => void }) {
   async function confirm(reason: string) {
     await api(`/admin/releases/${release.id}/withdraw/`, { method: "POST", body: { reason } });
-    onDone(`Ultimate Retoucher ${release.version} for ${systemLabel(release.os, release.arch)} is withdrawn.`);
+    onDone(`${releaseName(release)} is withdrawn.`);
   }
   return <ReasonDialog
-    title={`Withdraw Ultimate Retoucher ${release.version} for ${systemLabel(release.os, release.arch)}?`}
+    title={`Withdraw ${releaseName(release)}?`}
     description="Customers can no longer download it."
     confirmLabel="Withdraw"
     danger
@@ -91,7 +91,7 @@ function ConfirmPublish({ release, onClose, onDone }: { release: Release; onClos
   const [problem, setProblem] = useState("");
   const [sending, setSending] = useState(false);
   const endSessionIfSignedOut = useEndSessionIfSignedOut();
-  const system = systemLabel(release.os, release.arch);
+  const again = release.status === "withdrawn";
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -105,7 +105,7 @@ function ConfirmPublish({ release, onClose, onDone }: { release: Release; onClos
     setSending(true);
     try {
       await api(`/admin/releases/${release.id}/publish/`, { method: "POST" });
-      onDone(`Ultimate Retoucher ${release.version} for ${system} is published.`);
+      onDone(`${releaseName(release)} is published${again ? " again" : ""}.`);
     } catch (error) {
       if (endSessionIfSignedOut(error)) return;
       setProblem(errorWords(error));
@@ -114,12 +114,12 @@ function ConfirmPublish({ release, onClose, onDone }: { release: Release; onClos
   }
 
   return <dialog ref={dialog} className="decision-dialog" aria-labelledby={`${id}-title`} {...closeHandlers(sending, onClose)}>
-    <h2 id={`${id}-title`}>Publish Ultimate Retoucher {release.version} for {system}?</h2>
-    <p>Customers can download it at once.</p>
+    <h2 id={`${id}-title`}>Publish {releaseName(release)}{again && " again"}?</h2>
+    <p>{again ? "It was withdrawn. Customers can download it again, unless a newer one is public." : "Customers can download it at once."}</p>
     {problem && <Notice>{problem}</Notice>}
     <div className="dialog-actions">
       <button className="button button--secondary" type="button" disabled={sending} onClick={onClose}>Cancel</button>
-      <button className="button button--primary" type="button" disabled={sending} onClick={confirm}>{sending ? "Saving…" : "Publish"}</button>
+      <button className="button button--primary" type="button" disabled={sending} onClick={confirm}>{sending ? "Saving…" : publishLabel(release.status)}</button>
     </div>
   </dialog>;
 }

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  channelLabel, compareVersions, currentMinimums, minimumVersionWarning, isVersion, releaseActions, releaseStatusLabel, systemLabel, uploadProblem,
+  channelLabel, compareVersions, currentMinimums, minimumVersionWarning, isVersion, publishLabel, releaseActions, releaseName, releaseStatusLabel, systemLabel, uploadProblem,
   type MinimumVersion,
 } from "./release-words.ts";
 
@@ -49,10 +50,28 @@ test("channel and status words", () => {
   assert.equal(releaseStatusLabel("withdrawn"), "Withdrawn");
 });
 
-test("releaseActions: draft publishes, published withdraws, withdrawn has none", () => {
+test("releaseName tells a Beta from a Stable of the same version and system", () => {
+  const release = { version: "1.0.0", os: "windows", arch: "x64" } as const;
+  assert.equal(releaseName({ ...release, channel: "stable" }), "Ultimate Retoucher 1.0.0 Stable for Windows (x64)");
+  assert.equal(releaseName({ ...release, channel: "beta" }), "Ultimate Retoucher 1.0.0 Beta for Windows (x64)");
+  assert.equal(releaseName({ version: "1.2.0", os: "mac", arch: "arm64", channel: "beta" }), "Ultimate Retoucher 1.2.0 Beta for Mac (Apple silicon)");
+});
+
+test("releaseActions: published withdraws, draft and withdrawn publish", () => {
   assert.deepEqual(releaseActions("draft"), ["publish"]);
   assert.deepEqual(releaseActions("published"), ["withdraw"]);
-  assert.deepEqual(releaseActions("withdrawn"), []);
+  // The server refuses the same version a second time, so this button is the only way back after a wrong Withdraw.
+  assert.deepEqual(releaseActions("withdrawn"), ["publish"]);
+});
+
+test("publishLabel says when customers already had it", () => {
+  assert.equal(publishLabel("draft"), "Publish");
+  assert.equal(publishLabel("withdrawn"), "Publish again");
+});
+
+test("the window before Publish again does not promise a download that a newer installer hides", () => {
+  const page = readFileSync(new URL("./ReleasesPage.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("It was withdrawn. Customers can download it again, unless a newer one is public."));
 });
 
 const row = (id: number, os: "windows" | "mac", channel: "stable" | "beta", version: string, setAt: string): MinimumVersion =>

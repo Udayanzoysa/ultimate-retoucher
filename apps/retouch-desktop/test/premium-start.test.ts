@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CloudClient, type Sleep } from "../src/main/cloud/cloud-client.ts";
@@ -13,6 +13,7 @@ import type { Question } from "../src/main/questions.ts";
 import { parseRetouch } from "../src/shared/retouch.ts";
 import { OPEN_GATE, queueWorld, statuses, until, type QueueWorld } from "./export-world.ts";
 import { FakeCloud } from "./fake-cloud-server.mjs";
+import { cameraJpeg, plainJpeg, PRIVATE } from "./photo-files.ts";
 
 const HEAL = parseRetouch({ v: 2, heal: { on: true, amount: 100, sensitivity: 50, evenTone: 0, hand: [] } });
 const CHARGED = "This photo was already being processed, so it is charged. Press Retry to get the result.";
@@ -88,6 +89,7 @@ function premiumWorld(run: (w: PremiumWorld) => Promise<void>) {
           },
           healed: (name) => {
             const id = w.photo(name);
+            writeFileSync(w.library.photo(id)!.path, plainJpeg(name));
             w.library.setRetouch(id, HEAL);
             return id;
           },
@@ -169,6 +171,16 @@ test("the first press asks with the price, and makes one job", premiumWorld(asyn
   // Ready: there is nothing to do.
   assert.equal(await w.press(id), false);
   assert.deepEqual(paid(w), { questions: 1, jobs: 1 });
+}));
+
+test("the photo is sent without the camera's data and the place", premiumWorld(async (w) => {
+  const id = w.healed("A.jpg");
+  writeFileSync(w.library.photo(id)!.path, cameraJpeg(6));
+  assert.equal(await w.press(id), true);
+  assert.deepEqual(last(w, id), ["done", null]);
+  const [sent] = w.cloud.images.values();
+  assert.equal(sent!.name, "A.jpg");
+  for (const text of PRIVATE) assert.equal(sent!.bytes.includes(text), false, text);
 }));
 
 test("a No starts nothing", premiumWorld(async (w) => {

@@ -56,6 +56,12 @@ test("clearAuthQuery strips only auth parameters", () => {
   assert.equal(clearAuthQuery("/tools", "?auth=register&filter=standard", "#tools-grid"), "/tools?filter=standard#tools-grid");
 });
 
+test("clearAuthQuery leaves the address of a page that did not ask for the window as it is", () => {
+  // The sign-in ends on the code page that /buy has opened: the window over it must not take the way back to /buy.
+  assert.equal(clearAuthQuery("/verify-email", "?next=%2Fbuy"), "/verify-email?next=%2Fbuy");
+  assert.equal(clearAuthQuery("/history", "?find=a%20b", "#list"), "/history?find=a%20b#list");
+});
+
 test("password strength helpers report progressive hints", () => {
   assert.equal(passwordStrengthScore("abc"), 0);
   assert.equal(passwordStrengthScore("abcdefgh"), 1);

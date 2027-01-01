@@ -36,9 +36,10 @@ export function authRedirectPath(mode: AuthModalMode, next: string | null): stri
   return next && safe !== "/dashboard" ? `${base}&next=${encodeURIComponent(safe)}` : base;
 }
 
-/** Strips `auth` and `next` parameters from a path + query string after the modal closes. */
+/** Strips `auth` and `next` parameters from a path + query string after the modal closes. Without `auth`, `next` is the page's own. */
 export function clearAuthQuery(pathname: string, search: string, hash = ""): string {
   const params = new URLSearchParams(search);
+  if (!params.has("auth")) return `${pathname}${search}${hash}`;
   params.delete("auth");
   params.delete("next");
   const query = params.toString();

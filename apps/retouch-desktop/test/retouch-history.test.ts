@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EMPTY_HISTORY, forget, push, redo, sameSettings, undo, undoOrRedo, type History, type Step } from "../src/renderer/retouch-history.ts";
-import { DEFAULT_RETOUCH, type RetouchSettings } from "../src/shared/retouch.ts";
+import { EMPTY_HISTORY, forget, forgetPlaces, push, redo, reframed, sameSettings, undo, undoOrRedo, withoutPlaces, type History, type Step } from "../src/renderer/retouch-history.ts";
+import { DEFAULT_RECIPE_V2, type RawRecipeV2 } from "../src/shared/raw.ts";
+import { DEFAULT_RETOUCH, type Circle, type RetouchSettings } from "../src/shared/retouch.ts";
 
 /** The defaults with Heal on at this Amount. */
 const heal = (amount: number): RetouchSettings => ({ ...DEFAULT_RETOUCH, heal: { ...DEFAULT_RETOUCH.heal, on: true, amount } });
@@ -102,6 +103,78 @@ test("forget drops the steps of the photos named, done and undone, and keeps the
   h = push(h, step(102, 104, null, 3, "b"));
   h = undo(undo(h).history).history;
   assert.deepEqual(amounts(forget(h, ["b", "c"])), { done: [[100, 101]], undone: [[101, 103]] });
+});
+
+test("after a crop, Undo and Redo leave out what was placed by hand on the photo as it was, and keep every other step", () => {
+  const circle: Circle = [0.4, 0.5, 0.02];
+  for (const placed of [
+    { ...heal(80), heal: { ...heal(80).heal, hand: [circle] } }, // a Heal spot
+    { ...heal(80), fabric: { ...DEFAULT_RETOUCH.fabric, marks: [circle] } }, // a mark on clothes
+    { ...heal(80), volume: { ...DEFAULT_RETOUCH.volume, mask: "0123456789abcdef" } }, // the painted Volume mask
+  ] satisfies RetouchSettings[]) {
+    let h: History = push(EMPTY_HISTORY, step(100, 80, null, 0)); // a slider is right with any crop
+    h = push(h, { photoId: "a", before: heal(80), after: placed, key: null, at: 1 });
+    h = push(h, { photoId: "a", before: placed, after: heal(80), key: null, at: 2 });
+    h = push(h, { photoId: "b", before: heal(80), after: placed, key: null, at: 3 }); // another photo, as it was
+    h = push(h, step(80, 90, null, 4));
+    const all = forgetPlaces(h, ["a"], withoutPlaces, sameSettings);
+    assert.deepEqual(all.done.map((s) => [s.photoId, s.at]), [["a", 0], ["b", 3], ["a", 4]]);
+    const undone = undo(undo(undo(undo(h).history).history).history).history; // everything but the first step is to redo
+    assert.deepEqual(forgetPlaces(undone, ["a"], withoutPlaces, sameSettings).undone.map((s) => [s.photoId, s.at]), [["a", 4], ["b", 3]]);
+  }
+});
+
+test("after a crop, a step made beside a hand spot loses only the spot: the steps still fit each other, and no later change merges into them", () => {
+  const circle: Circle = [0.4, 0.5, 0.02];
+  const spot = (amount: number, eyes = false): RetouchSettings =>
+    ({ ...heal(amount), heal: { ...heal(amount).heal, hand: [circle] }, eyeBrilliance: { on: eyes, amount: 70 } });
+  const clear = (amount: number, eyes: boolean): RetouchSettings => ({ ...spot(amount, eyes), heal: heal(amount).heal });
+  const add = (h: History, before: RetouchSettings, after: RetouchSettings, key: string | null, at: number) => push(h, { photoId: "a", before, after, key, at });
+  let h = push(EMPTY_HISTORY, { photoId: "b", before: heal(100), after: spot(100), key: null, at: 0 });
+  h = add(h, clear(100, false), spot(100), null, 1);
+  h = add(h, spot(100), spot(100, true), null, 2); // another tool, switched on beside the spot
+  h = add(h, spot(100, true), spot(101, true), "heal.amount", 3); // an arrow press
+  h = add(h, spot(101, true), clear(101, true), null, 4);
+  const other = h.done[0]!;
+
+  const all = forgetPlaces(h, ["a"], withoutPlaces, sameSettings);
+  assert.equal(all.done[0], other, "another photo keeps its spots");
+  assert.deepEqual(all.done.slice(1).map((s) => [s.before, s.after]), [
+    [clear(100, false), clear(100, true)],
+    [clear(100, true), clear(101, true)],
+  ]);
+  // An arrow press right after: the removed step stood between the two, and so did the crop.
+  assert.deepEqual(add(all, clear(101, true), clear(102, true), "heal.amount", 5).done.slice(3).map((s) => [s.before, s.after]), [[clear(101, true), clear(102, true)]]);
+
+  // The same with the two last steps taken back before the crop: they are still there to redo, in their order.
+  const back = forgetPlaces(undo(undo(h).history).history, ["a"], withoutPlaces, sameSettings);
+  assert.deepEqual([back.done.at(-1)!.after, back.undone.map((s) => [s.before, s.after])], [clear(100, true), [[clear(100, true), clear(101, true)]]]);
+  assert.deepEqual(h.done.at(-1)!.before, spot(101, true), "the history given is never changed");
+});
+
+test("a photo is reframed once its new crop, turn or lens correction is applied: not while it is chosen, and not by light or colour", () => {
+  const shown = (recipe: RawRecipeV2 | null, editing = false) =>
+    [{ id: "a", raw: recipe && { recipe }, rawWorkspace: recipe ? { editing, hasApplied: true } : undefined }, { id: "b", raw: null }];
+  const cropped: RawRecipeV2 = { ...DEFAULT_RECIPE_V2, geometry: { top: 25 } };
+  const steps: [ReturnType<typeof shown>, string[]][] = [
+    [shown(null), []], // the session opens
+    [shown(DEFAULT_RECIPE_V2, true), []], // Light & colour is opened
+    [shown(cropped, true), []], // the crop is being chosen
+    [shown(cropped), ["a"]], // and applied
+    [shown({ ...cropped, light: { ...cropped.light, exposure: 1 } }), []],
+    [shown({ ...cropped, geometry: { top: 25, straighten: 2 } }), ["a"]],
+    [shown({ ...cropped, geometry: { top: 25, straighten: 2 }, optics: { defringe: 10 } }), []], // only the colour of edges
+    [shown({ ...cropped, geometry: { top: 25, straighten: 2 }, optics: { distortion: 10 } }), ["a"]],
+    [shown(DEFAULT_RECIPE_V2, true), []], // Reset all, being looked at
+    [shown({ ...cropped, geometry: { top: 25, straighten: 2 }, optics: { distortion: 10 } }), []], // left without applying
+    [shown(null), ["a"]], // reset and applied: the photo is its file again
+  ];
+  let known: ReturnType<typeof reframed>["framings"] = new Map();
+  for (const [photos, changed] of steps) {
+    const now = reframed(known, photos);
+    assert.deepEqual(now.changed, changed, JSON.stringify(photos[0]));
+    known = now.framings;
+  }
 });
 
 /** A photo of the session: in Camera RAW, in Retoucher, or no RAW at all. */

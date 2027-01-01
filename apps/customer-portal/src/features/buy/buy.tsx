@@ -3,15 +3,18 @@
 import { api, ApiError, newIdempotencyKey } from "@founders/api-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { creditCount } from "@/components/balance-words";
 import { creditKey, type Balance } from "@/components/customer-data";
+import { useCustomerSession } from "@/components/customer-shell";
 import { Empty, ErrorNotice, Loading, PageIntro, Panel } from "@/components/customer-ui";
 import { moneyLabel, toMinor } from "@/components/money";
 import { orderKey, paymentMethodsKey, productsKey, type Order, type PaymentMethod, type PaymentMethods, type Product } from "./buy-data";
 import Link from "next/link";
-import { buyErrorWords, checkedBeforeWords, failureWords } from "./buy-words";
+import { buyErrorWords, buyIntroWords, checkedBeforeWords, failureWords } from "./buy-words";
 import { cartLines, cartProblem, cartSignature, cartTotalMinor, checkoutKey, keyAfterFailure, orderBody, type Cart, type CheckoutKey } from "./cart";
+import { forgetOrder, keepOrder, keptOrder, orderStorage } from "./kept-order";
+import { verifyPath } from "../verify/verify-words";
 import styles from "./buy.module.css";
 
 const quantities = Array.from({ length: 11 }, (_, index) => index);
@@ -38,6 +41,7 @@ function Item({ product, quantity, onChange, note }: { product: Product; quantit
 export function Buy() {
   const router = useRouter();
   const client = useQueryClient();
+  const { user } = useCustomerSession();
   const products = useQuery({ queryKey: productsKey, queryFn: ({ signal }) => api<Product[]>("/products/", { signal }) });
   const methods = useQuery({ queryKey: paymentMethodsKey, queryFn: ({ signal }) => api<PaymentMethods>("/payments/methods/", { signal }) });
   const balance = useQuery({ queryKey: creditKey, queryFn: ({ signal }) => api<Balance>("/credits/summary/", { signal }) });
@@ -48,6 +52,8 @@ export function Buy() {
   const sending = useRef(false);
   const key = useRef<CheckoutKey<ReturnType<typeof orderBody>> | null>(null);
   const [mayExist, setMayExist] = useState(false);
+  const [verify, setVerify] = useState("");
+  const [restored, setRestored] = useState(false);
 
   const priced = (products.data ?? []).filter((product) => product.price);
   const lines = cartLines(cart, priced);
@@ -62,13 +68,33 @@ export function Buy() {
     setCart((current) => ({ ...current, [code]: quantity }));
   }
 
+  // What was chosen before a reload or before the code page comes back once the products are known.
+  useLayoutEffect(() => {
+    if (restored || !products.data) return;
+    const kept = keptOrder(orderStorage, user.id, products.data);
+    if (kept) {
+      setCart(kept.cart);
+      setMethod(kept.method);
+    }
+    setRestored(true);
+  }, [products.data, restored, user.id]);
+
+  // Not kept while it may be an order already: the key is gone after a reload, so it could become a second one.
+  useEffect(() => {
+    if (!restored) return;
+    if (pending || mayExist || key.current?.signature === cartSignature(cart, chosen)) forgetOrder(orderStorage, user.id);
+    else keepOrder(orderStorage, user.id, { cart, method });
+  }, [cart, chosen, mayExist, method, pending, restored, user.id]);
+
   async function place() {
     if (sending.current || !ready || cartWords) return;
     sending.current = true;
     setPending(true);
     setProblem("");
     setMayExist(false);
-    const sent = checkoutKey(key.current, cartSignature(cart, chosen), newIdempotencyKey, () => orderBody(cart, priced, chosen));
+    setVerify("");
+    const earlier = key.current;
+    const sent = checkoutKey(earlier, cartSignature(cart, chosen), newIdempotencyKey, () => orderBody(cart, priced, chosen));
     key.current = sent;
     try {
       const order = await api<Order>("/orders/", { method: "POST", body: sent.body, idempotencyKey: sent.key });
@@ -85,11 +111,13 @@ export function Buy() {
       const words = buyErrorWords(failure.code, failure.message);
       const shown = failureWords(failure);
       if (words.verify) {
-        router.push(`/verify-email?next=${encodeURIComponent("/buy")}`);
+        // No order was made: the next try is a new request.
+        key.current = null;
+        setVerify(words.line);
         return;
       }
       // Keep the key (and its exact body) only when an order may exist; any other answer means a new request.
-      if (!keyAfterFailure(failure.code)) key.current = null;
+      if (!keyAfterFailure(failure.code, sent === earlier)) key.current = null;
       if (failure.code === "idempotency_conflict") setMayExist(true);
       if (failure.code === "price_changed" || shown.reloadProducts) void products.refetch();
       setProblem(failure.code === "validation_error" ? shown.line : words.line);
@@ -101,7 +129,7 @@ export function Buy() {
   const extras = priced.filter((product) => product.kind === "credit_pack" && product.planKind !== "plan");
 
   return <>
-    <PageIntro title="Buy credits and licences" description="Choose what you need, then pay by card or bank slip." />
+    <PageIntro title="Buy credits and licences" description={buyIntroWords(methods.data)} />
     <div className={styles.stack}>
       {(products.isPending || methods.isPending) && !products.isError && !methods.isError && <Loading label="Loading what you can buy…" />}
       {products.isError && <ErrorNotice error={products.error} onRetry={products.refetch} />}
@@ -136,7 +164,7 @@ export function Buy() {
               <span><strong>Bank slip</strong><small>Transfer the money, then upload your slip. {checkedBeforeWords(lines.map((line) => ({ kind: line.product.kind, credits: line.product.credits * line.quantity })))}</small></span>
             </label>
           </fieldset>
-          {lines.length > 0 && cartWords && <p className={`field-error ${styles.message}`} role="alert">{cartWords}</p>}
+          {lines.length > 0 && cartWords && !balance.isPending && <p className={`field-error ${styles.message}`} role="alert">{cartWords}</p>}
           {problem && <p className={`field-error ${styles.message}`} role="alert">{problem}{mayExist && <>{" "}<Link href="/billing">See your orders</Link></>}</p>}
           <div className={styles.actions}>
             <button type="button" className="button button-mint" disabled={pending || !ready || Boolean(cartWords)} onClick={() => void place()}>
@@ -144,6 +172,7 @@ export function Buy() {
             </button>
             {lines.length === 0 && <span className={styles.hint}>Add something to your order.</span>}
           </div>
+          {verify && <p className={`field-error ${styles.verify}`} role="alert">{verify}{" "}<Link className="text-link" href={verifyPath("/buy")}>Enter code</Link></p>}
         </Panel>
       </>}
     </div>

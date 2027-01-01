@@ -71,6 +71,15 @@ test("the product page writes no version by hand, promises no Mac installer or f
   assert.equal(/no charge/i.test(page("subpages-data.ts")), false);
 });
 
+test("every word that the Help search proposes finds an answer", () => {
+  const help = pages.find(([name]) => name === "app/help/page.tsx")![1];
+  const answers = [...help.matchAll(/(?:question|answer):\s*"([^"]+)"/g)].map(([, text]) => text.toLowerCase());
+  const search = page("HelpFaqClient.tsx");
+  const proposed = [/Try searching for ([^<]+)\.</, /placeholder="Search ([^"]+)…"/].flatMap((words) => words.exec(search)![1].split(/, (?:or )?/));
+  assert.ok(answers.length >= 10 && proposed.length >= 5, String([answers.length, proposed]));
+  assert.deepEqual(proposed.filter((word) => !answers.some((text) => text.includes(word))), []);
+});
+
 test("every style a marketing page uses is in its stylesheet", () => {
   const missing = marketing.flatMap(([name, text]) => {
     const sheet = /from "\.\/([\w-]+\.module\.css)"/.exec(text)?.[1];

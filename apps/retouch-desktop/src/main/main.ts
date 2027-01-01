@@ -4,7 +4,7 @@ import { hasRawCrop } from "../shared/raw-stage-c.ts";
 import { readFile, rm, stat } from "node:fs/promises";
 import { availableParallelism, hostname, totalmem } from "node:os";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, safeStorage, session, shell, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, session, shell, type IpcMainInvokeEvent } from "electron";
 import { NO_SESSION_MENU, type AppState, type MenuState, type OpenTools, type PhotoView, type Template } from "../shared/contract.ts";
 import { isAppearance, PAGE_COLOR, type Appearance } from "../shared/theme.ts";
 import { buildMenuTemplate } from "./app-menu.ts";
@@ -36,6 +36,7 @@ import { LicenceStore } from "./licence/licence-store.ts";
 import { machineId } from "./licence/machine-id.ts";
 import { secretBoxFrom } from "./licence/secret-box.ts";
 import { ServerClient } from "./licence/server.ts";
+import { systemFetch } from "./licence/system-fetch.ts";
 import { signIn } from "./licence/sign-in.ts";
 import { leaveGuard, saveBackQuestion, signOutQuestion, type Question } from "./questions.ts";
 import { describeTemplate, READY_MADE } from "./templates.ts";
@@ -324,7 +325,8 @@ async function open(): Promise<void> {
   // Account and licence. Only the main process talks to the server; the renderer sees `licence.state()`.
   const box = secretBoxFrom(safeStorage);
   const origins = originsFor(BUILD, { packaged: app.isPackaged, env: process.env });
-  const server = new ServerClient({ origin: origins.server, appVersion: app.getVersion() });
+  // A session of its own, kept in memory only: nothing of these requests mixes with the window’s.
+  const server = new ServerClient({ origin: origins.server, appVersion: app.getVersion(), fetch: systemFetch(session.fromPartition("server"), net) });
   // The licence logs codes only, never a token, key or e-mail address.
   const licenceLog = (...args: unknown[]) => console.error(...args);
   const licence = new Licence({

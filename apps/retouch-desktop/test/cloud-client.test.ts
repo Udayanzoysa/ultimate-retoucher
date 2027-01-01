@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -160,6 +161,40 @@ test("download writes the file and refuses a short body", world(async ({ cloud, 
   await client.download("out", path);
   assert.ok(readFileSync(path).equals(bytes));
   assert.deepEqual(readdirSync(dir), ["result"]);
+}));
+
+test("no way out of a download or an upload leaves its request open: Chromium would hold an unread answer for ever", world(async ({ cloud, account, dir }) => {
+  const requests: AbortSignal[] = [];
+  const server = new ServerClient({ origin: cloud.origin, appVersion: "1", fetch: (url, init) => { requests.push(init.signal); return fetch(url, init); } });
+  const client = new CloudClient({ server, account });
+  const ended = async (what: string, run: Promise<unknown>, code?: string) => {
+    if (code) await assert.rejects(run, { code }, what);
+    else await run;
+    assert.deepEqual(requests.splice(0).map((signal) => signal.aborted), [true], what);
+  };
+  const [path, to] = [join(dir, "a.jpg"), join(dir, "result")];
+  writeFileSync(path, "photo");
+  cloud.images.set("out", { name: "out.jpg", bytes: Buffer.alloc(3_000_000, "result") });
+
+  mkdirSync(`${to}.part`);
+  await ended("the picture's file cannot be opened", client.download("out", to), "EISDIR");
+  rmdirSync(`${to}.part`);
+  const open = fs.open;
+  fs.open = async (...args) => {
+    const file = await open(...args);
+    file.appendFile = async () => { throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" }); };
+    return file;
+  };
+  await ended("the disk is full", client.download("out", to), "ENOSPC").finally(() => { fs.open = open; });
+  assert.deepEqual(readdirSync(dir), ["a.jpg"]);
+  cloud.script("download", "short");
+  await ended("the line is cut", client.download("out", to), "offline");
+  await ended("there is no such picture", client.download("none", to), "not_found");
+  await ended("all is well", client.download("out", to));
+  cloud.script("upload", cloud.refusal(409, "no_place", "No."), "drop");
+  await ended("the file is refused", client.upload(path, "a.jpg"), "no_place");
+  await ended("the line is cut while it is sent", client.upload(path, "a.jpg"), "offline");
+  await ended("it is sent", client.upload(path, "a.jpg"));
 }));
 
 test("a body that ends before its stated length is refused although the line was not cut", async () => {

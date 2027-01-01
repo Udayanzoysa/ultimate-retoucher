@@ -40,6 +40,8 @@ type Pace = { until: number };
 /** Said of what another account than the signed-in one queued. */
 export const OTHER_ACCOUNT = "This photo was started with another account. Sign in with that account, then press Retry.";
 const TIMEOUT_MS = 60_000;
+/** The largest file the server takes. A larger one is not sent: `systemFetch` holds a file whole, and the refusal could be lost. */
+const MOST_BYTES = 64 * 1024 * 1024;
 /** How long the light question whether the server answers may take. */
 const QUESTION_MS = 10_000;
 /** After a 429, in seconds: without a `Retry-After`, the least and the most. */
@@ -76,7 +78,10 @@ function jobOf(data: unknown): Job {
   };
 }
 
-/** Aborts `ms` after the last `moved()`, or when `outer` does. */
+/**
+ * Aborts `ms` after the last `moved()`, or when `outer` does, and always at `over()`: Chromium holds an answer that was not
+ * read to its end for ever, and after a few of them no request of the app gets through.
+ */
 function patience(ms: number, outer?: AbortSignal) {
   const late = new AbortController();
   let timer: NodeJS.Timeout;
@@ -85,12 +90,16 @@ function patience(ms: number, outer?: AbortSignal) {
     timer = setTimeout(() => late.abort(), ms);
   };
   moved();
-  return { signal: outer ? AbortSignal.any([late.signal, outer]) : late.signal, moved, over: () => clearTimeout(timer) };
+  const over = () => {
+    clearTimeout(timer);
+    late.abort();
+  };
+  return { signal: outer ? AbortSignal.any([late.signal, outer]) : late.signal, moved, over };
 }
 
 /**
- * The server's routes for a photo that goes to Retouch4me Cloud. Files are streamed, never held whole. A server that
- * asks to slow down (429) is never an error here: every request of this client then waits, and is sent again. An aborted
+ * The server's routes for a photo that goes to Retouch4me Cloud. Files are streamed here (`systemFetch` holds an upload
+ * whole). A server that asks to slow down (429) is never an error here: every request of this client then waits, and is sent again. An aborted
  * signal ends a request with Cancelled. What belongs to an account is asked for with `forAccount` only. New work (an
  * upload, a quote, a submit) is refused unsent (`unlicensed`) while this computer has no valid licence; the rest is not.
  */
@@ -141,6 +150,7 @@ export class CloudClient {
     const head = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${quoted(name)}"\r\nContent-Type: ${type}\r\n\r\n`);
     const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
     return this.#ask(signal, async (sessionKey) => {
+      if (size > MOST_BYTES) throw new ServerError("request_too_large", "Request too large.", 413); // as the server says it
       const { signal: ends, moved, over } = patience(this.#timeoutMs, signal);
       /** Why the file could not be read: fetch reports it like a lost connection. */
       let unread: unknown = null;
@@ -163,7 +173,7 @@ export class CloudClient {
       }
       try {
         const response = await this.#server.send("POST", "app/images/", {
-          sessionKey, signal: ends, body: Readable.toWeb(Readable.from(body())) as ReadableStream<Uint8Array>,
+          sessionKey, signal: ends, moved, body: Readable.toWeb(Readable.from(body())) as ReadableStream<Uint8Array>,
           // The length is stated: a server that reads by it would take a body without one for an empty one.
           headers: { "Content-Type": `multipart/form-data; boundary=${boundary}`, "Content-Length": String(head.length + size + tail.length) },
         });

@@ -41,6 +41,10 @@ const settingsPath = process.env.UR_BUILD_SETTINGS || join(__dirname, "dist", "b
 if (!existsSync(settingsPath)) throw new Error(`Run node scripts/build.mjs first: ${settingsPath} is missing.`);
 const buildSettings = JSON.parse(readFileSync(settingsPath, "utf8"));
 const testBuild = buildSettings.testBuild === true;
+// The licences of the npm packages in dist/ and of PyYAML, expat and mpdecimal, which the engine holds without them. Written there, too:
+// scripts/third-party-notices.mjs stops the build when one is missing.
+const thirdPartyNotices = join(dirname(settingsPath), "THIRD-PARTY-NOTICES.txt");
+if (!existsSync(thirdPartyNotices)) throw new Error(`Run node scripts/build.mjs first: ${thirdPartyNotices} is missing.`);
 
 const words = process.env.UR_SIDE_BY_SIDE || null;
 if (words !== null) {
@@ -97,12 +101,13 @@ module.exports = {
   ...(words === null ? {} : { extraMetadata: { name: `retouch-desktop-${words.toLowerCase().replaceAll(" ", "")}`, productName } }),
   electronDist,
   // The window is bundled into dist/, so the React packages that electron-builder would add from "dependencies" stay out.
-  files: ["dist/**", "package.json", "!node_modules/**/*"],
+  files: ["dist/**", "!dist/THIRD-PARTY-NOTICES.txt", "package.json", "!node_modules/**/*"],
   asar: true,
   // A signed build stops when it cannot sign, instead of skipping the signature with a warning.
   forceCodeSigning: !unsigned,
   npmRebuild: false,
-  extraResources: [{ from: resolve(engineDir), to: "engine" }],
+  // Both lie in the app's resources folder, which the uninstaller removes as a whole (build/installer.nsh).
+  extraResources: [{ from: resolve(engineDir), to: "engine" }, { from: thirdPartyNotices, to: "THIRD-PARTY-NOTICES.txt" }],
   directories: { output: "release" },
   // Double-clicking a .urxm file starts the app with its path in the launch arguments (filesFromArgv in src/main/lightroom.ts).
   // A side-by-side build takes no file type: installing it would take .urxm from the released app, and removing it would delete the type.

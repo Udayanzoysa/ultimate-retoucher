@@ -55,6 +55,8 @@ const NOTICES = [
   ...["LICENSE-MediaPipe.txt", "LICENSE-YuNet.txt"].map((name) => join(dirname(unpacked.engine), "_internal", "jobs", "assets", name)),
   ...["LICENSE", "LICENSE.LibRaw"].map((name) => join(dirname(unpacked.engine), "licenses", "rawpy", name)),
 ];
+/** The licences of what is bundled into the window and of the engine's PyYAML, expat and mpdecimal, one file beside the engine's folder (scripts/third-party-notices.mjs). */
+const THIRD_PARTY = { file: join(dirname(dirname(unpacked.engine)), "THIRD-PARTY-NOTICES.txt"), names: ["PyYAML", "expat", "mpdecimal", "react", "react-dom", "scheduler", "vite"] };
 // Where an installed app would keep its data: it must stay untouched by this run.
 const realData = process.platform === "win32" ? join(process.env.APPDATA ?? "", "Ultimate Retoucher")
   : join(homedir(), "Library", "Application Support", "Ultimate Retoucher");
@@ -255,6 +257,9 @@ async function filesIn(folder) {
 
 assert.ok(existsSync(executablePath), `The packaged app isn’t built: ${executablePath}`);
 for (const notice of NOTICES) assert.ok(existsSync(join(unpacked.dir, notice)), `A licence notice is missing from the packaged app: ${notice}`);
+assert.ok(existsSync(join(unpacked.dir, THIRD_PARTY.file)), `The third-party notices are missing from the packaged app: ${THIRD_PARTY.file}`);
+const thirdParty = await readFile(join(unpacked.dir, THIRD_PARTY.file), "utf8");
+for (const name of THIRD_PARTY.names) assert.match(thirdParty, new RegExp(`^${name} \\d`, "m"), `The third-party notices lack ${name}.`);
 assert.ok(existsSync(join(unpacked.dir, unpacked.engine)), `The packaged engine is missing: ${join(unpacked.dir, unpacked.engine)}`);
 // An installed app may already keep data there: the run must leave it exactly as it was.
 const realBefore = await listing(realData);

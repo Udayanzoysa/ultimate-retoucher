@@ -24,6 +24,10 @@ export interface ServerLike {
   request<T>(method: "GET" | "POST", path: string, o?: RequestOptions): Promise<ServerAnswer<T>>;
 }
 
+/** What a request gives to `fetch`. One that takes a streamed body whole before it goes out calls `moved` each time more of it has left. */
+export type SendInit = { method: "GET" | "POST"; headers: Record<string, string>; body?: string | ReadableStream<Uint8Array>; signal: AbortSignal; duplex: "half"; moved?: () => void };
+export type Fetch = (url: string, init: SendInit) => Promise<Response>;
+
 const GENERIC = "The server couldn’t answer. Try again later.";
 const OFFLINE_MESSAGE = "The server can’t be reached.";
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -64,10 +68,10 @@ function retryAfterOf(headers: Headers): number | null {
 export class ServerClient implements ServerLike {
   readonly #origin: string;
   readonly #appVersion: string;
-  readonly #fetch: typeof fetch;
+  readonly #fetch: Fetch;
   readonly #timeoutMs: number;
 
-  constructor(o: { origin: string; appVersion: string; fetch?: typeof fetch; timeoutMs?: number }) {
+  constructor(o: { origin: string; appVersion: string; fetch?: Fetch; timeoutMs?: number }) {
     this.#origin = o.origin.replace(/\/+$/, "");
     this.#appVersion = o.appVersion;
     this.#fetch = o.fetch ?? fetch;
@@ -92,12 +96,12 @@ export class ServerClient implements ServerLike {
   async send(
     method: "GET" | "POST",
     path: string,
-    o: { headers?: Record<string, string>; body?: string | ReadableStream<Uint8Array>; sessionKey?: string | null; signal: AbortSignal },
+    o: { headers?: Record<string, string>; body?: string | ReadableStream<Uint8Array>; sessionKey?: string | null; signal: AbortSignal; moved?: () => void },
   ): Promise<Response> {
     const headers: Record<string, string> = { Accept: "application/json", "X-App-Version": this.#appVersion, ...o.headers };
     if (o.sessionKey) headers.Authorization = `AppSession ${o.sessionKey}`;
-    // `duplex` is what fetch asks for with a stream as the body; the DOM types do not know it.
-    const init: RequestInit & { duplex: "half" } = { method, headers, body: o.body, signal: o.signal, duplex: "half" };
+    // `duplex` is what fetch asks for with a stream as the body.
+    const init: SendInit = { method, headers, body: o.body, signal: o.signal, duplex: "half", moved: o.moved };
     const response = await this.#fetch(`${this.#origin}/api/v1/${path}`, init).catch(() => { throw offline(); });
     if (!response.ok) throw this.#errorFor(response, asRecord(parsed(await textOf(response))));
     return response;

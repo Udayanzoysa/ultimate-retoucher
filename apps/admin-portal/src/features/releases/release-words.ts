@@ -70,13 +70,19 @@ export function systemLabel(os: ReleaseOs, arch: ReleaseArch): string {
 
 export const channelLabel = (channel: ReleaseChannel): string => (channel === "beta" ? "Beta" : "Stable");
 
+/** One installer by its whole name. A Beta and a Stable can have the same version and system, so the channel is always in it. */
+export const releaseName = ({ version, channel, os, arch }: Pick<Release, "version" | "channel" | "os" | "arch">): string =>
+  `Ultimate Retoucher ${version} ${channelLabel(channel)} for ${systemLabel(os, arch)}`;
+
 export function releaseStatusLabel(status: ReleaseStatus): string {
   return status === "published" ? "Published" : status === "withdrawn" ? "Withdrawn" : "Draft";
 }
 
 export function releaseActions(status: ReleaseStatus): ("publish" | "withdraw")[] {
-  return status === "draft" ? ["publish"] : status === "published" ? ["withdraw"] : [];
+  return status === "published" ? ["withdraw"] : ["publish"];
 }
+
+export const publishLabel = (status: ReleaseStatus): string => (status === "withdrawn" ? "Publish again" : "Publish");
 
 /** The four systems and channels that have an oldest version allowed, in the order shown. */
 export const MINIMUM_SLOTS: { os: ReleaseOs; channel: ReleaseChannel }[] = [

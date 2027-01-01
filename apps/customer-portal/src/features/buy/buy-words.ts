@@ -8,7 +8,7 @@ export function isNotFound(error: unknown): boolean {
 export function buyErrorWords(code: string, message?: string, where: "buy" | "order" = "buy"): { line: string; verify?: true } {
   switch (code) {
     case "price_changed": return { line: "A price changed. Check the new total, then place the order again." };
-    case "email_not_verified": return { line: "Verify your email first. We’ll bring you back here.", verify: true };
+    case "email_not_verified": return { line: "Please confirm your email address first, then place your order. What you chose stays here.", verify: true };
     case "plan_required": return { line: planRequiredWords };
     case "idempotency_conflict": return { line: "We couldn’t tell if your order was made. Check your orders before you place it again." };
     case "card_payments_unavailable": return { line: where === "order"
@@ -16,6 +16,12 @@ export function buyErrorWords(code: string, message?: string, where: "buy" | "or
       : "Card payments aren’t available yet. Choose bank slip." };
     default: return { line: message || "We could not complete this. Please try again." };
   }
+}
+
+/** The line under the title: only the ways to pay that the server takes, and none before it has answered. */
+export function buyIntroWords(methods: { card: boolean } | undefined): string {
+  if (!methods) return "Choose what you need, then pay.";
+  return `Choose what you need, then pay by ${methods.card ? "card or bank slip" : "bank slip"}.`;
 }
 
 const statuses: Record<string, string> = {

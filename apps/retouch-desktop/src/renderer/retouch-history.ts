@@ -3,7 +3,9 @@
  * open session only. Free of React and of the bridge: the window applies a step's `before` or `after` itself.
  */
 import type { PhotoView } from "../shared/contract.ts";
-import { TOOL_ORDER, type RetouchSettings } from "../shared/retouch.ts";
+import { sameFraming } from "../shared/raw-stage-c.ts";
+import type { RawRecipe } from "../shared/raw.ts";
+import { hasPlaces, TOOL_ORDER, type RetouchSettings } from "../shared/retouch.ts";
 
 /**
  * One change of one photo's settings. `key` names the control a run of quick changes belongs to (`heal.amount`), so
@@ -34,6 +36,46 @@ export function forget<T>(h: History<T>, photoIds: readonly string[]): History<T
   const gone = new Set(photoIds);
   const keep = (steps: Step<T>[]) => steps.filter((step) => !gone.has(step.photoId));
   return { done: keep(h.done), undone: keep(h.undone) };
+}
+
+/** The settings without hand spots, marks and the painted mask, as the panel's ✕ and ↺ All leave them: a tool that is on stays on. */
+export const withoutPlaces = (settings: RetouchSettings): RetouchSettings => (hasPlaces(settings) ? {
+  ...settings,
+  heal: { ...settings.heal, hand: [] },
+  volume: { ...settings.volume, mask: null },
+  fabric: { ...settings.fabric, marks: [] },
+} : settings);
+
+/**
+ * The history without the hand spots, marks and painted masks of these photos: the photos were cropped or turned, and those
+ * lie on the picture as it was. Each step keeps what else it changed, and goes when that is nothing (`same`). `clear` is
+ * `withoutPlaces` for `T`: used on both sides of every step, so a step still begins with what the one before it left. No
+ * later change merges into these steps (`key`): what stood between may be gone.
+ */
+export function forgetPlaces<T>(h: History<T>, photoIds: readonly string[], clear: (values: T) => T, same: (a: T, b: T) => boolean): History<T> {
+  const cropped = new Set(photoIds);
+  const keep = (steps: Step<T>[]) => steps.flatMap((step) => {
+    if (!cropped.has(step.photoId)) return [step];
+    const before = clear(step.before), after = clear(step.after);
+    return same(before, after) ? [] : [{ ...step, before, after, key: null }];
+  });
+  return { done: keep(h.done), undone: keep(h.undone) };
+}
+
+/** The settings each photo is framed by in Retoucher (its crop, geometry and lens correction), by id; null for a photo as its file is. */
+export type Framings = ReadonlyMap<string, RawRecipe | null>;
+
+/** The photos whose framing is another one than the `known`. One that is being edited in Camera RAW counts when it is back in Retoucher. */
+export function reframed(known: Framings, photos: readonly { id: string; raw: { recipe: RawRecipe } | null; rawWorkspace?: PhotoView["rawWorkspace"] }[]): { framings: Framings; changed: string[] } {
+  const framings = new Map(known);
+  const changed: string[] = [];
+  for (const { id, raw, rawWorkspace } of photos) {
+    if (rawWorkspace?.editing) continue;
+    const now = raw?.recipe ?? null, was = known.get(id);
+    if (was !== undefined && !sameFraming(was ?? { v: 1 }, now ?? { v: 1 })) changed.push(id);
+    framings.set(id, now);
+  }
+  return { framings, changed };
 }
 
 /** Equal as values: lists item by item (the hand spots and the marks are lists of lists of numbers). */

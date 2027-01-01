@@ -2,7 +2,7 @@
 
 import { api } from "@founders/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ImageOff } from "lucide-react";
 import Link from "next/link";
 import { creditCount, balanceDetail } from "@/components/balance-words";
 import { BillingNote } from "@/components/billing-note";
@@ -11,10 +11,12 @@ import { useCustomerSession } from "@/components/customer-shell";
 import { Empty, ErrorNotice, Loading, PageIntro, Panel, Status } from "@/components/customer-ui";
 import { licencesKey, type Licence } from "../licences/licence-data";
 import { jobName, studioJobPath } from "../studio/api";
+import { isReplaced, replacedWords } from "../studio/replaced";
 import { verifyPath } from "../verify/verify-words";
 import { licenceSummary } from "./dashboard-words";
 import { productsKey, type Product } from "../buy/buy-data";
 import { licenceOnSale } from "../licences/licence-words";
+import styles from "./dashboard.module.css";
 
 export function Dashboard() {
   const { user } = useCustomerSession();
@@ -44,7 +46,7 @@ export function Dashboard() {
     <Panel title="Recent edits" action={<Link className="text-link" href="/history">View all <ArrowUpRight size={14} /></Link>}>
       {jobs.isPending && <Loading label="Loading edits…" />}
       {jobs.isError && <ErrorNotice error={jobs.error} onRetry={jobs.refetch} />}
-      {jobs.isSuccess && (jobs.data.results.length ? <div className="job-grid">{jobs.data.results.map((job) => <Link className="job-card" href={studioJobPath(job.id)} key={job.id}><img src={job.output?.previewUrl || job.original.previewUrl} alt="" /><div><strong>{jobName(job)}</strong><Status value={job.status} /></div></Link>)}</div> : <Empty title="No edits yet" detail="Upload a photo to start your first job." action={<Link className="button button-secondary button-small" href="/workspace/new">New job</Link>} />)}
+      {jobs.isSuccess && (jobs.data.results.length ? <div className="job-grid">{jobs.data.results.map((job) => <Link className="job-card" href={studioJobPath(job.id)} key={job.id}>{isReplaced(job) ? <span className={styles.replaced}><ImageOff size={23} aria-hidden="true" />{replacedWords}</span> : <img src={job.output?.previewUrl || job.original.previewUrl} alt="" />}<div><strong>{jobName(job)}</strong><Status value={job.status} /></div></Link>)}</div> : <Empty title="No edits yet" detail="Upload a photo to start your first job." action={<Link className="button button-secondary button-small" href="/workspace/new">New job</Link>} />)}
     </Panel>
     <Panel title="Help &amp; support"><div className="quick-links"><Link className="text-link" href="/help">Help</Link><Link className="text-link" href="/support">Contact support</Link></div></Panel>
   </>;

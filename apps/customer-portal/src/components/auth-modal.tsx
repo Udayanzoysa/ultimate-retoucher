@@ -47,6 +47,8 @@ const apiPending = process.env.NEXT_PUBLIC_STUDIO_API_PENDING === "1";
 
 interface OpenOptions {
   next?: string | null;
+  /** A page that stays open under the window takes the new session over itself, and the address stays as it is. */
+  onSignedIn?: (session: Session) => void;
 }
 
 interface AuthModalContextValue {
@@ -132,7 +134,7 @@ function useResolvedDark(): boolean {
 
 export function AuthModalProvider({ children }: { children: ReactNode }) {
   const [activeMode, setActiveMode] = useState<AuthModalMode | null>(null);
-  const [requestedNext, setRequestedNext] = useState<string | null>(null);
+  const [requested, setRequested] = useState<OpenOptions>({});
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const pathname = usePathname();
   const prevPathnameRef = useRef(pathname);
@@ -141,23 +143,23 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
     if (document.activeElement instanceof HTMLElement) {
       returnFocusRef.current = document.activeElement;
     }
-    setRequestedNext(options?.next ?? null);
+    setRequested(options ?? {});
     setActiveMode(mode);
   }, []);
 
   const handleQueryOpen = useCallback((mode: AuthModalMode, next: string | null) => {
-    setRequestedNext(next);
+    setRequested({ next });
     setActiveMode(mode);
   }, []);
 
   const handleQueryClose = useCallback(() => {
     setActiveMode(null);
-    setRequestedNext(null);
+    setRequested({});
   }, []);
 
   const closeAuth = useCallback(() => {
     setActiveMode(null);
-    setRequestedNext(null);
+    setRequested({});
     if (typeof window !== "undefined") {
       const cleaned = clearAuthQuery(
         window.location.pathname,
@@ -183,7 +185,7 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
       returnFocusRef.current = null;
       if (closesOnNavigation(window.location.search, window.location.origin)) {
         setActiveMode(null);
-        setRequestedNext(null);
+        setRequested({});
       }
     }
   }, [pathname]);
@@ -196,7 +198,8 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
       </Suspense>
       <AuthModalDialog
         mode={activeMode}
-        requestedNext={requestedNext}
+        requestedNext={requested.next ?? null}
+        onSignedIn={requested.onSignedIn}
         onModeChange={setActiveMode}
         onClose={closeAuth}
       />
@@ -207,11 +210,13 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
 function AuthModalDialog({
   mode,
   requestedNext,
+  onSignedIn,
   onModeChange,
   onClose,
 }: {
   mode: AuthModalMode | null;
   requestedNext: string | null;
+  onSignedIn?: (session: Session) => void;
   onModeChange: (nextMode: AuthModalMode) => void;
   onClose: () => void;
 }) {
@@ -251,21 +256,23 @@ function AuthModalDialog({
     }
   }, [mode]);
 
+  const enter = useCallback((session: Session) => {
+    onClose();
+    if (onSignedIn) onSignedIn(session);
+    else router.replace(safeNext(requestedNext, window.location.origin));
+  }, [onClose, onSignedIn, requestedNext, router]);
+
   // If the visitor already holds an active customer session when the modal opens, take them straight inside.
   useEffect(() => {
     if (!mode || apiPending || mode === "forgot") return;
     const controller = new AbortController();
     void api<Session>("/auth/session/", { signal: controller.signal })
       .then(({ user }) => {
-        if (user?.role === "customer" && user.status === "active") {
-          const target = safeNext(requestedNext, window.location.origin);
-          onClose();
-          router.replace(target);
-        }
+        if (user?.role === "customer" && user.status === "active") enter({ user });
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [mode, onClose, requestedNext, router]);
+  }, [enter, mode]);
 
   function resetFeedback() {
     setError(undefined);
@@ -305,10 +312,9 @@ function AuthModalDialog({
     }
     setPending(true);
     try {
-      await api("/auth/login/", { method: "POST", body: { email, password: loginPassword } });
-      const target = safeNext(requestedNext, window.location.origin);
-      onClose();
-      router.replace(target);
+      const session = await api<Session>("/auth/login/", { method: "POST", body: { email, password: loginPassword } });
+      setLoginPassword(""); // The window lives on, and it can open again over this customer's pages.
+      enter(session);
     } catch (failure) {
       setFieldErrors(readApiFieldErrors(failure));
       setError(failure);
@@ -345,7 +351,7 @@ function AuthModalDialog({
 
     setPending(true);
     try {
-      await api("/auth/register/", {
+      const session = await api<Session>("/auth/register/", {
         method: "POST",
         body: {
           fullName,
@@ -355,8 +361,11 @@ function AuthModalDialog({
           passwordConfirmation: regConfirm,
         },
       });
+      setRegPassword("");
+      setRegConfirm("");
       const destination = verifyPath(safeNext(requestedNext, window.location.origin));
       onClose();
+      onSignedIn?.(session);
       router.replace(destination);
     } catch (failure) {
       setFieldErrors(readApiFieldErrors(failure));

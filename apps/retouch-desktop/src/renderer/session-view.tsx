@@ -18,7 +18,7 @@ import { PhotoDetails, PhotoInfo } from "./photo-info.tsx";
 import { NOTHING, only, opened, picked, range, type PickHow, type Selection } from "./photo-selection.ts";
 import { RESULT_VIEW, viewFor, viewWords } from "./original-view.ts";
 import { OpenPhoto, type Box, type SettingsEdit } from "./photo-view.tsx";
-import { EMPTY_HISTORY, forget, push, sameSettings, undoOrRedo, type History } from "./retouch-history.ts";
+import { EMPTY_HISTORY, forget, forgetPlaces, push, reframed, sameSettings, undoOrRedo, withoutPlaces, type Framings, type History } from "./retouch-history.ts";
 import { START_SIZES, type HandMode, type HandSizes } from "./marks.ts";
 import { useMenu } from "./menu-commands.ts";
 import { sessionMenu } from "./menu-state.ts";
@@ -115,6 +115,15 @@ export function SessionView({ state, session, act, children }: { state: AppState
   const [, repaint] = useReducer((n: number) => n + 1, 0);
   const [live, setLive] = useState<{ photoId: string; values: ToolValues } | null>(null);
   const history = useRef<History<ToolValues>>(EMPTY_HISTORY);
+  // Hand spots, marks and the painted mask lie on the photo as it was framed when they were made: once it is framed anew, Undo leaves them out.
+  const framings = useRef<Framings>(new Map());
+  useLayoutEffect(() => {
+    const now = reframed(framings.current, photos);
+    framings.current = now.framings;
+    if (now.changed.length > 0) {
+      history.current = forgetPlaces(history.current, now.changed, (values) => ({ ...values, retouch: withoutPlaces(values.retouch) }), sameValues);
+    }
+  }, [photos]);
   // The hand mode that is on and the hand modes' sizes; the row open in the panel; Show changes; and whether the last
   // Volume brush stroke could not be saved (its row says so until a stroke is saved or the mode is left).
   const [handMode, setHandMode] = useState<HandMode>(null);

@@ -69,3 +69,10 @@ test("keyAfterFailure keeps the key only when an order may exist", () => {
   assert.equal(keyAfterFailure("email_not_verified"), false);
   assert.equal(keyAfterFailure("validation_error"), false);
 });
+
+test("an ended sign-in says nothing about an earlier try with the same key", () => {
+  // First try: no answer. Second try, same key: refused before the server looks for the order. The order of the first may exist.
+  assert.equal(keyAfterFailure("not_authenticated", true), true);
+  assert.equal(keyAfterFailure("not_authenticated"), false);
+  assert.equal(keyAfterFailure("price_changed", true), false);
+});

@@ -28,6 +28,7 @@ export interface JobSummary {
   id: string; operationName: string; creditCost: number;
   status: "queued" | "processing" | "completed" | "failed" | "cancelled" | "needs_review";
   createdAt: string; original: { previewUrl: string }; output: { previewUrl: string } | null;
+  resultDetails?: { superseded?: boolean } | null;
 }
 export interface CreditPackage {
   id: string;

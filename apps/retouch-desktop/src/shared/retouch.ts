@@ -52,6 +52,10 @@ export const DEFAULT_RETOUCH: RetouchSettings = {
   eyeBrilliance: { on: false, amount: 100 },
 };
 
+/** True with work that lies at a place of the picture: hand spots, marks on clothes, the painted mask. A crop would move the picture under it. */
+export const hasPlaces = (settings: RetouchSettings): boolean =>
+  settings.heal.hand.length > 0 || settings.fabric.marks.length > 0 || settings.volume.mask !== null;
+
 /** The keys piece 1's settings (version 1) carried, per tool. */
 const V1_KEYS: Partial<Record<ToolId, readonly string[]>> = {
   heal: ["on", "amount", "sensitivity", "evenTone"],

@@ -1,12 +1,15 @@
 "use client";
 
-import { api } from "@founders/api-client";
+import { api, isSignInEnded } from "@founders/api-client";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, BookOpen, MailWarning, Coins, Download, House, ImagePlus, KeyRound, ListOrdered, LogOut, Menu, Receipt, UserRound, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppearanceMenu } from "./appearance";
+import { askFailedAgain, askStaleAgain, pageQueries, sessionNews, takeOver, useSignInEnded } from "./auth-ended";
+import { AuthEndedNote } from "./auth-ended-note";
+import { useAuthModal } from "./auth-modal";
 import { barLabel, menuItems, menuPathFor } from "./bar-label";
 import { creditCount } from "./balance-words";
 import { BillingNote } from "./billing-note";
@@ -95,13 +98,15 @@ function CustomerNavigation({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { openAuth, closeAuth } = useAuthModal();
+  const signingIn = useRef(false); // "Sign in" in the message is pressed, and no answer has named somebody since.
   const [menu, setMenu] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<unknown>(null);
-  const session = useQuery({ queryKey: sessionKey, queryFn: ({ signal }) => api<Session>("/auth/session/", { signal }), staleTime: 0, refetchOnWindowFocus: "always" });
+  const session = useQuery({ queryKey: sessionKey, queryFn: ({ signal }) => api<Session>("/auth/session/", { signal }).then((answer) => sessionNews(answer, signingIn.current, queryClient.getQueryData(sessionKey))), staleTime: 0, refetchOnWindowFocus: "always" });
   const user = session.data?.user;
   const activeCustomer = user?.role === "customer" && user.status === "active";
-  const customerQueries = useMemo(() => new QueryClient({ defaultOptions: queryClient.getDefaultOptions() }), [queryClient, user?.id]);
+  const customerQueries = useMemo(() => pageQueries(queryClient.getDefaultOptions(), signingIn), [queryClient, user?.id]);
   const workspace = pathname === "/workspace" || pathname.startsWith("/workspace/");
 
   useEffect(() => {
@@ -111,11 +116,30 @@ function CustomerNavigation({ children }: { children: ReactNode }) {
     }
   }, [pathname, router, session.isSuccess, user]);
 
+  const ended = useSignInEnded(session.dataUpdatedAt, session.data?.waiting);
+  useEffect(() => { if (!ended) void askFailedAgain(customerQueries); }, [customerQueries, ended]);
+
+  // Signed in again, here or in another tab: the window that the message opened closes, and the next sign-out counts again.
+  useEffect(() => {
+    if (ended || !signingIn.current) return;
+    signingIn.current = false;
+    closeAuth();
+    void askStaleAgain(customerQueries);
+  }, [closeAuth, customerQueries, ended]);
+
+  /** The window opens over the page, so what is not saved stays. Another customer gets pages of their own, as at every sign-in. */
+  function signInAgain() {
+    const next = `${pathname}${window.location.search}`;
+    signingIn.current = true;
+    openAuth("signin", { next, onSignedIn: (signedIn) => void takeOver(queryClient, customerQueries, sessionKey, signedIn) });
+  }
+
   async function logout() {
     setLoggingOut(true);
     setLogoutError(null);
     try {
-      await api("/auth/logout/", { method: "POST" });
+      // A sign-in that has ended is what the customer wants.
+      await api("/auth/logout/", { method: "POST" }).catch((error) => { if (!isSignInEnded(error)) throw error; });
       forgetStudioEntries(() => window.localStorage, () => window.sessionStorage);
       await Promise.all([queryClient.cancelQueries(), customerQueries.cancelQueries()]);
       queryClient.clear();
@@ -152,6 +176,7 @@ function CustomerNavigation({ children }: { children: ReactNode }) {
           </aside>
           {menu && <button type="button" className="rail-overlay" aria-label="Close navigation" onClick={() => setMenu(false)} />}
           <div className="customer-main">
+            {ended && !loggingOut && <AuthEndedNote onSignIn={signInAgain} />}
             <header className={`customer-bar ${workspace ? "workspace-mobile-bar" : ""}`}>
               <div><button className="icon-button menu-trigger" aria-label="Open navigation" aria-controls="customer-nav" aria-expanded={menu} onClick={() => setMenu(true)}><Menu size={21} /></button><span>{barLabel(pathname)}</span></div>
               <div><PlanBadge plan={user.plan} /><CustomerUsageLink /><Link href="/profile" className="customer-avatar" aria-label="Profile">{initials}</Link></div>

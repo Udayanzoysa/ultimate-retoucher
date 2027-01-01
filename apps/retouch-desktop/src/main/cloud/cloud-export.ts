@@ -61,7 +61,7 @@ export type CloudRowDeps = {
   noJob: () => void;
   /** Writes where the row stands. */
   save: (remote: Remote) => void;
-  /** The file to send and its name. `made`: an earlier run made it, and it is used again when it is still there. */
+  /** The file to send and its name. `made`: an earlier run made it, and it may be used again when it is still there. */
   source: (made: boolean) => Promise<{ path: string; name: string }>;
   /** The file was sent: a copy made for it is of no more use. Never rejects. */
   sent: () => Promise<void>;
@@ -178,9 +178,15 @@ export async function runCloudRow(row: Pick<ExportRow, "id" | "selection" | "rem
   };
   const quote = (): Promise<void> => (hasSentNothing(remote) ? deps.first(askPrice) : askPrice());
   const upload = async (): Promise<void> => {
-    const { path, name } = await deps.source(remote.step === "upload");
-    at({ step: "upload" });
-    const { id } = await tried(() => client.upload(path, name, signal));
+    let made = remote.step === "upload";
+    const { id } = await tried(async () => {
+      at({ step: "source" }); // a file that is only half made when the app ends must not count as made
+      const { path, name } = await deps.source(made); // at each try: a JPEG or PNG may have been saved anew meanwhile
+      at({ step: "upload" });
+      made = true;
+      deps.mayAsk(); // our engine may have been long at it, and the connection may be gone by now
+      return client.upload(path, name, signal);
+    });
     at({ imageId: id, step: "submit" });
     await deps.sent();
   };

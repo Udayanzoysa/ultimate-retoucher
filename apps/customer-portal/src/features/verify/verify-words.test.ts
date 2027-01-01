@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { signInEndedWords } from "../../components/auth-ended.ts";
 import { cleanCode, codeInputLimit, verifyErrorWords, verifyPath } from "./verify-words.ts";
 
 test("cleanCode keeps six digits", () => {
@@ -13,6 +14,10 @@ test("verifyErrorWords explains each code", () => {
   assert.equal(verifyErrorWords("throttled"), "Please wait a minute before you ask for another code.");
   assert.equal(verifyErrorWords("validation_error"), "Enter the 6-digit code from the email.");
   assert.equal(verifyErrorWords("something_else"), "We could not do that. Please try again.");
+});
+
+test("a code that is sent after the sign-in has ended is not called wrong", () => {
+  assert.equal(verifyErrorWords("not_authenticated"), signInEndedWords);
 });
 
 test("verifyPath keeps where the customer was going", () => {
